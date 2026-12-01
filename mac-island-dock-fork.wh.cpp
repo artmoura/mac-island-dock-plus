@@ -3831,6 +3831,16 @@ bool ApplyStyle(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
 // mod loads with Explorer; see LateStartThreadProc).
 std::atomic<bool> g_mainTaskbarStyled;
 
+// When the taskbars were (re)made: the style is applied again a few times
+// after it (see SettleThreadProc), since right after Windows starts parts of
+// them aren't there yet (a secondary dock left as a whole taskbar, a white
+// background under the dock).
+std::atomic<ULONGLONG> g_settleFrom;
+
+void RequestSettle() {
+    g_settleFrom = GetTickCount64();
+}
+
 void ApplyToTaskbar(HWND hWnd, XamlRoot xamlRoot, bool mainTaskbar) {
     if (!xamlRoot) {
         Wh_Log(L"Getting XamlRoot failed for %p", hWnd);
@@ -3960,6 +3970,7 @@ void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
     Wh_Log(L">");
     TrayUI_StartTaskbar_Original(pThis);
     ApplySettingsFromTaskbarThread();
+    RequestSettle();
 }
 
 using CSecondaryTray_GetTrayWindow_t = HWND(WINAPI*)(void* pThis);
@@ -3981,6 +3992,7 @@ void WINAPI CSecondaryTray_InitModelAndHost_Hook(void* pThis,
     HWND taskbarWnd = CSecondaryTray_GetTrayWindow_Original(pThis);
     ApplyToTaskbar(taskbarWnd, GetSecondaryTaskbarXamlRoot(taskbarWnd), false);
     SubclassTaskbars();
+    RequestSettle();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5313,6 +5325,7 @@ DWORD WINAPI LateStartThreadProc(LPVOID) {
         }
         if (g_mainTaskbarStyled) {
             Wh_Log(L"Taskbar ready after %d s", tries + 1);
+            RequestSettle();
             UpdateAutoHide();
             StartTaskbarParts();
             RequestTrayIcons();
@@ -5554,15 +5567,22 @@ void CheckStuckDocks(std::vector<StuckDockWatch>& watches, POINT pt) {
             now - watch->lastTry < kStuckDockRetryMs) {
             continue;
         }
-        // Asked to hide, twice at most while it stays up (switching
-        // auto-hide off and on would resize every window, a flash).
-        if (watch->tries >= 2) {
+        // Asked to hide, three times at most while it stays up (switching
+        // auto-hide off and on would resize every window, a flash). From
+        // the second time, it's first told it was activated and left, as
+        // opening and closing Start does, which makes it hide when its own
+        // timer doesn't.
+        if (watch->tries >= 3) {
             continue;
         }
         watch->lastTry = now;
         watch->tries++;
-        Wh_Log(L"The dock %p stayed up with the mouse away: hiding it",
-               hTaskbarWnd);
+        Wh_Log(L"The dock %p stayed up with the mouse away: hiding it (%d)",
+               hTaskbarWnd, watch->tries);
+        if (watch->tries > 1) {
+            PostMessage(hTaskbarWnd, WM_ACTIVATE, WA_ACTIVE, 0);
+            PostMessage(hTaskbarWnd, WM_ACTIVATE, WA_INACTIVE, 0);
+        }
         PostMessage(hTaskbarWnd, WM_TIMER, kHideTimerId, 0);
     }
 }
@@ -33410,10 +33430,14 @@ void Island::Layout() {
     GetMonitorInfo(monitor, &info);
     m_monitor = info.rcMonitor;
     // The screen's scaling, and the island's own size on top of it (the
-    // panels keep the screen's).
+    // panels keep the screen's). With the bar copied to the other monitors,
+    // always the chosen monitor's: the copies are its pixels, so visiting a
+    // monitor with another scaling would resize the bar on every monitor.
     UINT dpiX = 96;
     UINT dpiY = 96;
-    if (FAILED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY))) {
+    const HMONITOR scaleMonitor = MirrorsWanted() ? HomeMonitor() : monitor;
+    if (FAILED(GetDpiForMonitor(scaleMonitor, MDT_EFFECTIVE_DPI, &dpiX,
+                                &dpiY))) {
         HWND taskbar = FindTaskbarWnd();
         dpiX = taskbar ? GetDpiForWindow(taskbar) : 96;
     }
@@ -39637,6 +39661,9 @@ BOOL ExplorerModInit() {
     return TRUE;
 }
 
+void StartSettle();
+void StopSettle();
+
 void ExplorerModAfterInit() {
     Wh_Log(L">");
 
@@ -39648,12 +39675,15 @@ void ExplorerModAfterInit() {
     StartEdgeWatch();
     RequestTrayIcons();
     StartLateStart();
+    RequestSettle();
+    StartSettle();
 }
 
 void ExplorerModBeforeUninit() {
     Wh_Log(L">");
 
     g_unloading = true;
+    StopSettle();
     StopWatchingTaskbarPlace();
     StopLateStart();
     StopEdgeWatch();
@@ -39734,6 +39764,79 @@ void ExplorerModSettingsChanged() {
     RequestTrayIcons();
     StartLateStart();
     ReleaseSRWLockExclusive(&g_explorerSettingsLock);
+}
+
+// The style applied again 3, 10 and 30 seconds after the taskbars were
+// (re)made (see g_settleFrom), as turning the mod off and on would. Not with
+// the mouse on the taskbar or at the bottom edge: tried again a moment later.
+HANDLE g_settleThread;
+HANDLE g_settleStop;
+constexpr ULONGLONG kSettlePassesMs[] = {3000, 10000, 30000};
+
+DWORD WINAPI SettleThreadProc(LPVOID) {
+    ULONGLONG passesFrom = 0;
+    size_t passesDone = 0;
+    while (WaitForSingleObject(g_settleStop, 1000) == WAIT_TIMEOUT) {
+        const ULONGLONG from = g_settleFrom;
+        if (from != passesFrom) {
+            passesFrom = from;
+            passesDone = 0;
+        }
+        if (!from || passesDone >= ARRAYSIZE(kSettlePassesMs) ||
+            GetTickCount64() - from < kSettlePassesMs[passesDone]) {
+            continue;
+        }
+        POINT pt;
+        if (GetCursorPos(&pt)) {
+            MONITORINFO info{sizeof(info)};
+            if (TaskbarInUse(pt) ||
+                (GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST),
+                                &info) &&
+                 pt.y >= info.rcMonitor.bottom - 150)) {
+                continue;
+            }
+        }
+        if (!TryAcquireSRWLockExclusive(&g_explorerSettingsLock)) {
+            continue;
+        }
+        if (!g_unloading) {
+            Wh_Log(L"Applying the style again (%zu)", passesDone + 1);
+            ApplySettings();
+            SubclassTaskbars();
+        }
+        ReleaseSRWLockExclusive(&g_explorerSettingsLock);
+        passesDone++;
+    }
+    return 0;
+}
+
+void StartSettle() {
+    if (g_settleThread) {
+        return;
+    }
+    g_settleStop = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (!g_settleStop) {
+        return;
+    }
+    g_settleThread =
+        CreateThread(nullptr, 0, SettleThreadProc, nullptr, 0, nullptr);
+    if (!g_settleThread) {
+        CloseHandle(g_settleStop);
+        g_settleStop = nullptr;
+    }
+}
+
+void StopSettle() {
+    if (g_settleThread) {
+        SetEvent(g_settleStop);
+        WaitForSingleObject(g_settleThread, INFINITE);
+        CloseHandle(g_settleThread);
+        g_settleThread = nullptr;
+    }
+    if (g_settleStop) {
+        CloseHandle(g_settleStop);
+        g_settleStop = nullptr;
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
