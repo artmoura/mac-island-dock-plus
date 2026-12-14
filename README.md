@@ -42,7 +42,12 @@ alta com o mod
 - `deploy.ps1` — copia o código para a área de transferência, para colar no
   editor do Windhawk.
 - `update-upstream.sh` — traz uma versão nova do mod original para o branch
-  `upstream` e a mescla com o fork.
+  `upstream`, reaplica as mudanças do fork no branch atual, compila para
+  conferir, registra e copia o resultado. Se a versão nova mexeu num trecho
+  do fork, para e lista os conflitos. `./update-upstream.sh -n` só diz se há
+  versão nova.
+- `hooks/pre-commit` — recusa o commit de um mod que não compila. Ligue uma
+  vez por cópia do repositório: `git config core.hooksPath hooks`.
 - `tools/edgelog.cpp` — registra o que está na tela quando o mouse chega na
   borda de baixo (para depurar a dock que não aparece).
 

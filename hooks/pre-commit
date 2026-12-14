@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Refuses a commit whose mod doesn't compile. It checks what is being
+# committed (the staged source), not the file as it is on disk.
+# Turned on once per clone with:  git config core.hooksPath hooks
+# To skip it for one commit:      git commit --no-verify
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+[ -x ./check.sh ] || [ -f ./check.sh ] || exit 0
+
+status=0
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    staged="$dir/$(basename "$file")"
+    git show ":$file" > "$staged" || exit 1
+    echo "pre-commit: compilando $file"
+    bash ./check.sh "$staged" || status=1
+done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.wh.cpp')
+
+if [ $status -ne 0 ]; then
+    echo "pre-commit: o mod não compila; commit recusado." >&2
+fi
+exit $status
