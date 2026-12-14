@@ -1838,6 +1838,16 @@ FrameworkElement FindByClassName(FrameworkElement root, PCWSTR className) {
     });
 }
 
+// The taskbar's frame (Taskbar.TaskbarFrame) in its XAML. On Windows' new
+// taskbar (brought by recent Windows updates) it's the XAML's root itself,
+// not an element in it.
+FrameworkElement FindTaskbarFrame(FrameworkElement const& content) {
+    if (winrt::get_class_name(content) == L"Taskbar.TaskbarFrame") {
+        return content;
+    }
+    return FindByClassName(content, L"Taskbar.TaskbarFrame");
+}
+
 FrameworkElement FindByName(FrameworkElement root, PCWSTR name) {
     return FindDescendant(root, [name](FrameworkElement const& element) {
         return element.Name() == name;
@@ -1860,7 +1870,11 @@ using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
 std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
 
 XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
-    if (!taskbarHostSharedPtr[0] && !taskbarHostSharedPtr[1]) {
+    // (No TaskbarHost yet: nothing to read; its reference, if any, let go.)
+    if (!taskbarHostSharedPtr[0]) {
+        if (taskbarHostSharedPtr[1]) {
+            std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]);
+        }
         return nullptr;
     }
 
@@ -1901,9 +1915,13 @@ XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
         *(IUnknown**)((BYTE*)taskbarHostSharedPtr[0] +
                       taskbarElementIUnknownOffset);
 
+    // (Not made yet at sign-in: the callers look again later, as when the
+    // taskbar isn't ready.)
     FrameworkElement taskbarElement = nullptr;
-    taskbarElementIUnknown->QueryInterface(winrt::guid_of<FrameworkElement>(),
-                                           winrt::put_abi(taskbarElement));
+    if (taskbarElementIUnknown) {
+        taskbarElementIUnknown->QueryInterface(
+            winrt::guid_of<FrameworkElement>(), winrt::put_abi(taskbarElement));
+    }
 
     auto result = taskbarElement ? taskbarElement.XamlRoot() : nullptr;
 
@@ -1919,6 +1937,9 @@ XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
     }
 
     void* taskBand = (void*)GetWindowLongPtr(hTaskSwWnd, 0);
+    if (!taskBand) {
+        return nullptr;
+    }
     void* taskBandForTaskListWndSite = taskBand;
     for (int i = 0; *(void**)taskBandForTaskListWndSite !=
                     CTaskBand_ITaskListWndSite_vftable;
@@ -1943,6 +1964,9 @@ XamlRoot GetSecondaryTaskbarXamlRoot(HWND hSecondaryTaskbarWnd) {
     }
 
     void* taskBand = (void*)GetWindowLongPtr(hTaskSwWnd, 0);
+    if (!taskBand) {
+        return nullptr;
+    }
     void* taskBandForTaskListWndSite = taskBand;
     for (int i = 0; *(void**)taskBandForTaskListWndSite !=
                     CSecondaryTaskBand_ITaskListWndSite_vftable;
@@ -3106,8 +3130,34 @@ struct SecondaryDock {
     FrameworkElement::SizeChanged_revoker revoker;
     RECT region;
     winrt::weak_ref<FrameworkElement> frame;
+    // Windows' new taskbar, whose frame is as wide as the window: the dock's
+    // background is a shelf of the mod's own (`background`), on this canvas,
+    // kept around the apps as they come and go (see FollowDockApps).
+    winrt::weak_ref<Controls::Canvas> shelfHost;
+    winrt::weak_ref<FrameworkElement> repeater;
+    FrameworkElement::LayoutUpdated_revoker layoutRevoker;
+    std::vector<winrt::weak_ref<FrameworkElement>> buttons;
+    int itemCount = -2;
+    winrt::Windows::Foundation::Rect shelfPlaced{};
+    // The shelf moved: the window is cut again once it's laid out.
+    bool regionStale = false;
 };
 std::vector<SecondaryDock> g_secondaryDocks;
+
+// The canvas the new taskbar's shelf is on (see ApplyStyle).
+constexpr WCHAR kDockShelfHostName[] = L"WindhawkMacIslandDockShelf";
+
+// The mod's shelf canvases in `panel` taken out, all of them: one left by an
+// earlier style (or an earlier load of the mod) would keep drawing its shelf.
+void RemoveDockShelfHosts(Controls::Panel const& panel) {
+    auto children = panel.Children();
+    for (uint32_t i = children.Size(); i-- > 0;) {
+        if (auto element = children.GetAt(i).try_as<FrameworkElement>();
+            element && element.Name() == kDockShelfHostName) {
+            children.RemoveAt(i);
+        }
+    }
+}
 
 // Sets the window's region to `region` unless it's already that (Windows
 // sometimes drops it).
@@ -3149,13 +3199,125 @@ void UpdateSecondaryDockRegion(SecondaryDock& dock) {
     SetRegionIfChanged(dock.hWnd, region);
 }
 
+// Windows' new taskbar: puts the dock's shelf around its apps (their layout
+// places, without the mod's own magnification and bounces), with the room at
+// the ends, at the dock's height from the bottom. Only when it changes: this
+// runs with every layout of the taskbar.
+void FollowDockApps(SecondaryDock& dock) {
+    auto frame = dock.frame.get();
+    auto host = dock.shelfHost.get();
+    auto shelf = dock.background.get();
+    if (!frame || !host || !shelf || g_unloading) {
+        return;
+    }
+    // The buttons, found again when apps come or go.
+    auto repeater = dock.repeater.get();
+    const int count =
+        Media::VisualTreeHelper::GetChildrenCount(repeater ? repeater : frame);
+    if (count != dock.itemCount) {
+        dock.itemCount = count;
+        std::vector<FrameworkElement> buttons;
+        FindAllByClassName(frame,
+                           {L"Taskbar.TaskListButton",
+                            L"Taskbar.ExperienceToggleButton",
+                            L"Taskbar.SearchBoxButton",
+                            L"Taskbar.AugmentedEntryPointButton"},
+                           buttons);
+        dock.buttons.clear();
+        for (const auto& button : buttons) {
+            dock.buttons.push_back(winrt::make_weak(button));
+        }
+    }
+    const double frameWidth = frame.ActualWidth();
+    double left = std::numeric_limits<double>::max();
+    double right = std::numeric_limits<double>::lowest();
+    for (const auto& weak : dock.buttons) {
+        auto button = weak.get();
+        if (!button || button.ActualWidth() <= 0 ||
+            button.Visibility() != Visibility::Visible) {
+            continue;
+        }
+        auto parent =
+            Media::VisualTreeHelper::GetParent(button).try_as<UIElement>();
+        if (!parent) {
+            continue;
+        }
+        const auto offset = button.ActualOffset();
+        const double x = parent.TransformToVisual(nullptr)
+                             .TransformPoint({offset.x, offset.y})
+                             .X;
+        const double width = button.ActualWidth();
+        // (Windows keeps some buttons far off the window.)
+        if (x + width < 0 || x > frameWidth) {
+            continue;
+        }
+        left = std::min(left, x);
+        right = std::max(right, x + width);
+    }
+    if (right <= left) {
+        return;
+    }
+    const auto origin = host.TransformToVisual(nullptr).TransformPoint({0, 0});
+    double hostHeight = host.ActualHeight();
+    if (hostHeight <= 0) {
+        hostHeight = frame.ActualHeight() - origin.Y;
+    }
+    const winrt::Windows::Foundation::Rect rect{
+        (float)(left - g_settings.sidePadding - origin.X),
+        (float)(hostHeight - g_settings.bottomGap - g_settings.dockHeight),
+        (float)(right - left + g_settings.sidePadding * 2),
+        (float)g_settings.dockHeight};
+    if (std::fabs(rect.X - dock.shelfPlaced.X) > 0.05f ||
+        std::fabs(rect.Y - dock.shelfPlaced.Y) > 0.05f ||
+        std::fabs(rect.Width - dock.shelfPlaced.Width) > 0.05f ||
+        std::fabs(rect.Height - dock.shelfPlaced.Height) > 0.05f) {
+        dock.shelfPlaced = rect;
+        Controls::Canvas::SetLeft(shelf, rect.X);
+        Controls::Canvas::SetTop(shelf, rect.Y);
+        shelf.Width(rect.Width);
+        shelf.Height(rect.Height);
+        dock.regionStale = true;
+        // (The icons are lined up with it.)
+        if (dock.hWnd == g_dockWnd) {
+            StartRendering();
+        }
+    } else if (dock.regionStale) {
+        dock.regionStale = false;
+        UpdateSecondaryDockRegion(dock);
+    }
+}
+
+// `shelfHost`: Windows' new taskbar, where `background` is the mod's own
+// shelf on that canvas (see FollowDockApps).
 void WatchSecondaryDock(HWND hWnd,
                         FrameworkElement const& background,
-                        FrameworkElement const& frame) {
+                        FrameworkElement const& frame,
+                        Controls::Canvas const& shelfHost = nullptr) {
     for (auto& dock : g_secondaryDocks) {
         if (dock.hWnd == hWnd) {
             dock.background = winrt::make_weak(background);
             dock.frame = winrt::make_weak(frame);
+            dock.layoutRevoker.revoke();
+            dock.shelfHost = nullptr;
+            dock.buttons.clear();
+            dock.itemCount = -2;
+            dock.shelfPlaced = {};
+            dock.regionStale = false;
+            if (shelfHost) {
+                dock.shelfHost = winrt::make_weak(shelfHost);
+                auto repeater = FindByName(frame, L"TaskbarFrameRepeater");
+                dock.repeater = winrt::make_weak(repeater ? repeater : frame);
+                dock.layoutRevoker = frame.LayoutUpdated(
+                    winrt::auto_revoke, [hWnd](auto const&, auto const&) {
+                        Safely(L"Following a dock's apps", [&] {
+                            for (auto& entry : g_secondaryDocks) {
+                                if (entry.hWnd == hWnd) {
+                                    FollowDockApps(entry);
+                                }
+                            }
+                        });
+                    });
+            }
             dock.revoker = background.SizeChanged(
                 winrt::auto_revoke, [hWnd](auto const&, auto const&) {
                     Safely(L"Cutting a dock's window", [&] {
@@ -3166,12 +3328,15 @@ void WatchSecondaryDock(HWND hWnd,
                         }
                     });
                 });
+            if (shelfHost) {
+                FollowDockApps(dock);
+            }
             UpdateSecondaryDockRegion(dock);
             return;
         }
     }
     g_secondaryDocks.push_back({hWnd, nullptr, {}, {}, nullptr});
-    WatchSecondaryDock(hWnd, background, frame);
+    WatchSecondaryDock(hWnd, background, frame, shelfHost);
 }
 
 // After a slide (from the tray's thread, so without XAML): the region again,
@@ -3187,6 +3352,16 @@ void KeepSecondaryDockRegion(HWND hWnd) {
 void ResetSecondaryDocks() {
     for (auto& dock : g_secondaryDocks) {
         dock.revoker.revoke();
+        dock.layoutRevoker.revoke();
+        // The new taskbar's shelf goes with its canvas.
+        Safely(L"Removing a dock's shelf", [&] {
+            if (auto host = dock.shelfHost.get()) {
+                if (auto panel = Media::VisualTreeHelper::GetParent(host)
+                                     .try_as<Controls::Panel>()) {
+                    RemoveDockShelfHosts(panel);
+                }
+            }
+        });
         if (IsWindow(dock.hWnd)) {
             SetWindowRgn(dock.hWnd, nullptr, TRUE);
         }
@@ -3245,7 +3420,8 @@ void OnRenderingUnsafe() {
     // And its sides, for the window's region (see UpdateAppsArea).
     double dockLeft = 0;
     double dockRight = 0;
-    if (auto background = g_dockBackground.get()) {
+    if (auto background = g_dockBackground.get();
+        background && background.ActualHeight() > 0) {
         const auto bounds =
             background.TransformToVisual(nullptr).TransformBounds(
                 {0, 0, (float)background.ActualWidth(),
@@ -3693,7 +3869,7 @@ bool ApplyStyle(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
         return false;
     }
 
-    auto frame = FindByClassName(content, L"Taskbar.TaskbarFrame");
+    auto frame = FindTaskbarFrame(content);
     if (!frame) {
         Wh_Log(L"TaskbarFrame not found");
         return false;
@@ -3703,6 +3879,10 @@ bool ApplyStyle(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
         Wh_Log(L"RootGrid not found");
         return false;
     }
+    // Windows' new taskbar: the frame is the whole window's XAML (see
+    // FindTaskbarFrame), so it keeps its own size and place, and the dock's
+    // background is a shelf of the mod's own around the apps.
+    const bool frameIsRoot = frame == content;
 
     // The Windows taskbar: as it is, or without what the island shows (the
     // tray on the right, the widgets on the left). The apps' badges are still
@@ -3756,21 +3936,26 @@ bool ApplyStyle(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
     }
 
     // Only as wide as the icons, centered.
-    SetStyled(frame, FrameworkElement::HorizontalAlignmentProperty(),
-              winrt::box_value(HorizontalAlignment::Center));
-    SetStyled(frame, FrameworkElement::WidthProperty(),
-              winrt::box_value(std::numeric_limits<double>::quiet_NaN()));
-    WatchFrameWidth(frame);
+    if (!frameIsRoot) {
+        SetStyled(frame, FrameworkElement::HorizontalAlignmentProperty(),
+                  winrt::box_value(HorizontalAlignment::Center));
+        SetStyled(frame, FrameworkElement::WidthProperty(),
+                  winrt::box_value(std::numeric_limits<double>::quiet_NaN()));
+        WatchFrameWidth(frame);
+    }
 
     // The dock has its own height, at the bottom of the taskbar. Whatever the
     // taskbar has above it stays transparent: room for the magnified icons,
     // and the strip that stays on screen while the taskbar is hidden.
     // The padding keeps the icons off the dock's edges: the background
     // reaches over it (see SetDockGeometry), the icons stay inside it.
-    const double sidePadding = g_settings.sidePadding;
-    SetStyled(rootGrid, Controls::Grid::PaddingProperty(),
-              winrt::box_value(
-                  ThicknessHelper::FromLengths(sidePadding, 0, sidePadding, 0)));
+    // (The new taskbar's shelf has that room itself, see FollowDockApps.)
+    const double sidePadding = frameIsRoot ? 0 : g_settings.sidePadding;
+    if (!frameIsRoot) {
+        SetStyled(rootGrid, Controls::Grid::PaddingProperty(),
+                  winrt::box_value(ThicknessHelper::FromLengths(
+                      sidePadding, 0, sidePadding, 0)));
+    }
 
     // The dock's look goes on the taskbar's own background rectangle, which
     // lies behind the icons. Rounding the panel that holds the icons would
@@ -3781,9 +3966,11 @@ bool ApplyStyle(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
         fill = FindByName(background, L"BackgroundFill")
                    .try_as<Shapes::Rectangle>();
         // Over the panel's padding, to the frame's edges.
-        SetStyled(background, FrameworkElement::MarginProperty(),
-                  winrt::box_value(ThicknessHelper::FromLengths(
-                      -sidePadding, 0, -sidePadding, 0)));
+        if (!frameIsRoot) {
+            SetStyled(background, FrameworkElement::MarginProperty(),
+                      winrt::box_value(ThicknessHelper::FromLengths(
+                          -sidePadding, 0, -sidePadding, 0)));
+        }
         if (auto stroke = FindByName(background, L"BackgroundStroke")) {
             SetStyled(stroke, UIElement::VisibilityProperty(),
                       winrt::box_value(Visibility::Collapsed));
@@ -3792,7 +3979,37 @@ bool ApplyStyle(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
     // Only the background gets the dock's height. The buttons keep theirs,
     // and their icons are lined up with the background (see OnRendering).
     FrameworkElement dockBackground{nullptr};
-    if (fill) {
+    Controls::Canvas shelfHost{nullptr};
+    auto rootPanel = rootGrid.try_as<Controls::Panel>();
+    if (frameIsRoot && rootPanel) {
+        // The taskbar's own background is as wide as the screen: nothing of
+        // it shows, and the shelf goes on a canvas of the mod's own, behind
+        // everything in the taskbar's XAML and as big as it.
+        if (fill) {
+            SetStyled(fill, Shapes::Shape::FillProperty(),
+                      Media::SolidColorBrush(
+                          winrt::Windows::UI::Colors::Transparent()));
+            SetStyled(fill, Shapes::Shape::StrokeThicknessProperty(),
+                      winrt::box_value(0.0));
+        }
+        RemoveDockShelfHosts(rootPanel);
+        shelfHost = Controls::Canvas();
+        shelfHost.Name(kDockShelfHostName);
+        shelfHost.IsHitTestVisible(false);
+        Controls::Grid::SetRowSpan(shelfHost, 64);
+        Controls::Grid::SetColumnSpan(shelfHost, 64);
+        Controls::Border shelf;
+        shelf.Background(CreateDockBackground());
+        shelf.BorderBrush(CreateDockBorder());
+        shelf.BorderThickness(ThicknessHelper::FromUniformLength(1));
+        shelf.CornerRadius(
+            CornerRadiusHelper::FromUniformRadius(g_settings.cornerRadius));
+        shelf.Width(0);
+        shelf.Height(0);
+        shelfHost.Children().Append(shelf);
+        rootPanel.Children().InsertAt(0, shelfHost);
+        dockBackground = shelf;
+    } else if (fill) {
         StyleDockBackground(fill);
         SetDockGeometry(fill, 0);
         dockBackground = fill;
@@ -3819,7 +4036,7 @@ bool ApplyStyle(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
     // on the main taskbar, and move to the dock that comes up on another
     // monitor (see MoveDockBehavior).
     if (dockBackground) {
-        WatchSecondaryDock(hWnd, dockBackground, frame);
+        WatchSecondaryDock(hWnd, dockBackground, frame, shelfHost);
     }
     if (mainTaskbar) {
         SetupDockBehavior(hWnd, frame, dockBackground);
@@ -3877,7 +4094,8 @@ LRESULT CALLBACK RunFromWindowThreadHookProc(int nCode,
         const CWPSTRUCT* cwp = (const CWPSTRUCT*)lParam;
         if (cwp->message == g_runFromWindowThreadMessage) {
             auto* param = (RunFromWindowThreadParam*)cwp->lParam;
-            param->proc(param->procParam);
+            Safely(L"Running on the taskbar thread",
+                   [&] { param->proc(param->procParam); });
         }
     }
     return CallNextHookEx(nullptr, nCode, wParam, lParam);

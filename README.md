@@ -43,6 +43,8 @@ Este fork acrescenta o que está abaixo; tudo o mais é do original.
   sobreposições) dentro da barra.
 
 ### Correções
+- **Dock na nova barra de tarefas do Windows** (a que as atualizações recentes
+  estão trazendo): a barra voltava inteira, sem o estilo da dock.
 - **Clima** em redes com IPv6 que não alcança o servidor, e busca da cidade
   que entende "Cidade - UF".
 
