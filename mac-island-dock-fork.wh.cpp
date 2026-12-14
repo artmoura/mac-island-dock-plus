@@ -160340,6 +160340,62 @@ FARPROC GetComBaseProc(PCSTR name) {
     return combase ? GetProcAddress(combase, name) : nullptr;
 }
 
+// The fork's own settings from before it was rebased on the original's 3.5.0
+// (it had them as its own code then), turned once into the original's
+// settings that do the same now: the bar's items at its two ends, the bar on
+// every monitor, the app in front's name, the battery's percentage, the
+// colors following Windows' light and dark mode, and the font. Only what
+// hasn't been chosen in the new settings yet.
+void MigrateForkSettings() {
+    if (Wh_GetIntValue(L"forkMigrated", 0) >= 1) {
+        return;
+    }
+    Wh_SetIntValue(L"forkMigrated", 1);
+    // (Values only the old fork kept: nothing to turn without them.)
+    if (Wh_GetIntValue(L"compactGroups", -1) < 0 &&
+        Wh_GetIntValue(L"islandThemeDark", -1) < 0 &&
+        Wh_GetIntValue(L"barAllMonitorsIsland", -1) < 0 &&
+        Wh_GetIntValue(L"appNameIsland", -1) < 0) {
+        return;
+    }
+    IslandLog(L"Turning the old fork's settings into the new ones");
+    // (The old switches were on unless turned off in the island.)
+    auto turn = [](PCWSTR from, PCWSTR to) {
+        if (Wh_GetIntValue(to, -1) < 0) {
+            Wh_SetIntValue(to, Wh_GetIntValue(from, 1) != 0);
+        }
+    };
+    turn(L"barSpreadIsland", L"islandBarCorners");
+    turn(L"barAllMonitorsIsland", L"islandAllMonitors");
+    turn(L"appNameIsland", L"islandFocusedApp");
+    turn(L"batteryPercent", L"islandBatteryPercent");
+    // A theme for each of Windows' modes: the ones that follow it now.
+    if (Wh_GetIntValue(L"islandThemeFollow", 0)) {
+        const int light = Wh_GetIntValue(L"islandTheme", 0);
+        const int dark = Wh_GetIntValue(L"islandThemeDark", 0);
+        if (light == (int)ThemeId::Light && dark == (int)ThemeId::Black) {
+            Wh_SetIntValue(L"islandTheme", (int)ThemeId::Auto);
+        } else if (light == (int)ThemeId::Black &&
+                   dark == (int)ThemeId::Light) {
+            Wh_SetIntValue(L"islandTheme", (int)ThemeId::AutoInverted);
+        }
+    }
+    // The app's name had another place in the old order's numbering.
+    std::wstring order = GetWholeStringValue(L"islandOrder", 256);
+    if (order.find(L'A') != std::wstring::npos) {
+        std::replace(order.begin(), order.end(), L'A',
+                     (WCHAR)(L'0' + (int)PillGroup::FocusedApp));
+        Wh_SetStringValue(L"islandOrder", order.c_str());
+    }
+    // The font (it was one of Windhawk's settings).
+    const auto font = WindhawkUtils::StringSetting::make(L"barFont");
+    if (font.get() && *font.get() &&
+        GetWholeStringValue(L"islandTextFont", 256).empty()) {
+        Wh_SetStringValue(L"islandTextFont", font.get());
+        Wh_SetStringValue(L"islandClockFont", font.get());
+    }
+}
+
 BOOL WhTool_ModInit() {
     g_keepLog = true;
     IslandLog(L">");
@@ -160352,6 +160408,7 @@ BOOL WhTool_ModInit() {
     }
     g_firstInstall = FirstInstall();
     CheckDdcCrash();
+    MigrateForkSettings();
     LoadSettings();
     g_turnedDndOn = GetUserIntValue(L"turnedDndOn", 0) != 0;
     RestoreLeftoverDnd();
