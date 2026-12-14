@@ -5,51 +5,21 @@ Um fork do mod do [Windhawk](https://windhawk.net)
 [caliberda](https://github.com/cesarkali), com mudanças na barra superior, na
 pílula e na dock para ficar mais perto do macOS.
 
-O mod original já traz a ilha no topo (relógio, central de controle,
-notificações, mídia, ícones da bandeja) e a dock no lugar da barra de tarefas.
-Este fork acrescenta o que está abaixo; tudo o mais é do original.
+Desde a versão 3.5.0 do original, quase tudo o que este fork tinha feito por
+conta própria passou a existir no mod original (barra em todos os monitores,
+itens nas pontas da barra, nome do app em foco, cores seguindo o modo claro e
+escuro, fonte, porcentagem da bateria, dock recortada, separador da dock,
+agendas .ics). O fork agora é a 3.5.0 com o que ainda falta nela.
 
-## O que o fork acrescenta
+## O que o fork acrescenta à 3.5.0
 
-### Barra superior (modo barra)
-- **Itens nas duas pontas**, como no macOS: botão de desligar, nome do app e
-  extras à esquerda; bandeja, status e relógio à direita (ou o relógio sozinho
-  no meio).
-- **Fundo só atrás dos itens**: o resto da barra fica transparente e o mouse
-  passa para as janelas de baixo.
-- **Em todos os monitores**, cada um com a faixa reservada; clicar ou passar
-  o mouse na barra de outro monitor leva a ilha para lá.
-- **Nome do app em foco** em negrito, com um menu (minimizar,
-  maximizar/restaurar, fechar janela, encerrar app).
-
-### Pílula
-- **Compacta**: só os itens escolhidos (e o relógio) até o mouse chegar, e
-  então mostra tudo.
-- **Largura máxima** (% da tela): a lista de ícones da bandeja rola para caber.
-- **Porcentagem da bateria** ao lado do ícone.
-
-### Aparência
-- **Ícones de Wi-Fi, volume e bateria no estilo do macOS**, desenhados.
-- **Fonte configurável** (por exemplo, a [Inter](https://rsms.me/inter/)).
-- **Cores que seguem o modo claro e escuro do Windows**, com um tema escolhido
-  para cada um.
-
-### Dock
-- **Espaço nas pontas** e ajuste da **altura dos ícones**.
-- A janela da barra de tarefas **recortada na dock**: o resto da borda de baixo
-  fica clicável.
-- **Só a dock do monitor com o mouse aparece**, e a ampliação vai junto.
-- Os ícones ampliados respeitam a **foto do perfil do Chrome** (e outras
-  sobreposições) dentro da barra.
-
-### Correções
-- **Dock na nova barra de tarefas do Windows** (a que as atualizações recentes
-  estão trazendo): a barra voltava inteira, sem o estilo da dock.
 - **Clima** em redes com IPv6 que não alcança o servidor, e busca da cidade
-  que entende "Cidade - UF".
+  que entende "Cidade - UF" e prefere o país do usuário.
+- **Migração das configurações do fork antigo** (base 1.0.0) para as
+  equivalentes do original, uma única vez.
 
-As opções novas ficam nas configurações do mod no Windhawk e, quase todas,
-também no painel da própria ilha (botão direito na ilha, depois a engrenagem).
+O fork antigo, com o código próprio daqueles recursos, continua no branch
+`main` até a versão `b0996a7`.
 
 ## Instalar
 
@@ -69,7 +39,8 @@ alta com o mod
 
 - `check.sh` — procura erros de compilação com o compilador do próprio
   Windhawk, sem instalar.
-- `deploy.ps1` — instala e compila o fork no Windhawk (como administrador).
+- `deploy.ps1` — copia o código para a área de transferência, para colar no
+  editor do Windhawk.
 - `update-upstream.sh` — traz uma versão nova do mod original para o branch
   `upstream` e a mescla com o fork.
 - `tools/edgelog.cpp` — registra o que está na tela quando o mouse chega na

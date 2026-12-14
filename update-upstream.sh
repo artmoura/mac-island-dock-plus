@@ -9,28 +9,21 @@ cd "$(dirname "$0")"
 
 mod=mac-island-dock
 file=mac-island-dock-fork.wh.cpp
-cli="/c/Program Files/Windhawk/windhawk-cli.exe"
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "Há mudanças não registradas no git; registre-as antes." >&2
     exit 1
 fi
 
-latest=$("$cli" repo versions "$mod" 2>/dev/null | head -1 | cut -f1)
+tmp=$(mktemp)
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/main/mods/$mod.wh.cpp" -o "$tmp"
+latest=$(sed -n 's|^// @version *||p' "$tmp" | head -1 | tr -d '\r')
 current=$(git show upstream:"$file" | sed -n 's|^// @version *||p' | head -1 | tr -d '\r')
 echo "versão do autor: ${latest:-?}  |  base do fork: ${current:-?}"
 if [ -z "$latest" ] || [ "$latest" = "$current" ]; then
     echo "Nada novo."
-    exit 0
-fi
-
-tmp=$(mktemp)
-curl -fsSL "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/main/mods/$mod.wh.cpp" -o "$tmp"
-downloaded=$(sed -n 's|^// @version *||p' "$tmp" | head -1 | tr -d '\r')
-if [ "$downloaded" != "$latest" ]; then
-    echo "O arquivo baixado é a versão $downloaded, não $latest; tente mais tarde." >&2
     rm -f "$tmp"
-    exit 1
+    exit 0
 fi
 # The repository keeps LF; the fork keeps CRLF, like Windhawk's editor.
 sed 's/\r*$/\r/' "$tmp" > "$tmp.crlf"
