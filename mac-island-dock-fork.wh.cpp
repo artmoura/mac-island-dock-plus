@@ -156006,6 +156006,38 @@ void Island::DropGroup(const GroupDrag& drag) {
     IslandPlace* place = FindAppPlace(m_placeApp);
     const bool own = place && !place->order.empty();
     std::vector<PillGroup> order = own ? place->order : g_pillOrder;
+    // (Fork.) The Bar's clock kept in the middle isn't shown where the order
+    // has it (it goes where the sides are even, or into the middle part), but
+    // a drop beside it is told by it ("after the clock"): the item went to
+    // the clock's place in the order, anywhere on the Bar. The clock is put
+    // in the order where it is shown first, so that beside it is beside it.
+    const bool clockShownElsewhere =
+        m_bar && group != PillGroup::Clock && m_clockAfter >= 0 &&
+        PlaceClockCenter(place);
+    if (clockShownElsewhere) {
+        const auto clock =
+            std::find(order.begin(), order.end(), PillGroup::Clock);
+        if (clock != order.end()) {
+            order.erase(clock);
+            // (kPillGroups: the clock is shown after every item.)
+            size_t at = m_clockAfter >= kPillGroups
+                            ? order.size()
+                            : (size_t)(std::find(order.begin(), order.end(),
+                                                 (PillGroup)m_clockAfter) -
+                                       order.begin());
+            // (Three parts: it stays in the middle one, not past the line
+            // that starts the last.)
+            if (BarHasThreeParts(order, g_settings.islandBarCorners)) {
+                auto lines = std::count_if(order.begin(), order.begin() + at,
+                                           IsPillSeparator);
+                while (lines > 1 && at > 0 && IsPillSeparator(order[at - 1])) {
+                    at--;
+                    lines--;
+                }
+            }
+            order.insert(order.begin() + at, PillGroup::Clock);
+        }
+    }
     const auto was = std::find(order.begin(), order.end(), group);
     size_t index = (size_t)(was - order.begin());
     if (was != order.end()) {
@@ -156022,6 +156054,29 @@ void Island::DropGroup(const GroupDrag& drag) {
         index = indexOf(drag.before);
     }
     order.insert(order.begin() + std::min(index, order.size()), group);
+    // (Fork.) The clock stays before the item the order has after it now:
+    // an item dropped right after the clock is on its right, not pushed to
+    // its left by the clock keeping its old neighbor.
+    if (clockShownElsewhere) {
+        // (The next one that is on the Bar now: the others take no place.)
+        auto shown = [&](PillGroup other) {
+            return other == group ||
+                   std::any_of(m_slots.begin(), m_slots.end(),
+                               [&](const IslandSlot& slot) {
+                                   return slot.group == (int)other &&
+                                          slot.font != kPillSeparatorFont;
+                               });
+        };
+        auto next = std::find(order.begin(), order.end(), PillGroup::Clock);
+        while (next != order.end() &&
+               (*next == PillGroup::Clock || IsPillSeparator(*next) ||
+                !shown(*next))) {
+            ++next;
+        }
+        const int clockAfter = next != order.end() ? (int)*next : kPillGroups;
+        ForEachIsland(
+            [&](Island& island) { island.m_clockAfter = clockAfter; });
+    }
     if (own) {
         if (order != place->order) {
             place->order = order;
@@ -160347,15 +160402,26 @@ FARPROC GetComBaseProc(PCSTR name) {
 // colors following Windows' light and dark mode, and the font. Only what
 // hasn't been chosen in the new settings yet.
 void MigrateForkSettings() {
-    if (Wh_GetIntValue(L"forkMigrated", 0) >= 1) {
+    const int done = Wh_GetIntValue(L"forkMigrated", 0);
+    if (done >= 2) {
         return;
     }
-    Wh_SetIntValue(L"forkMigrated", 1);
+    Wh_SetIntValue(L"forkMigrated", 2);
     // (Values only the old fork kept: nothing to turn without them.)
     if (Wh_GetIntValue(L"compactGroups", -1) < 0 &&
         Wh_GetIntValue(L"islandThemeDark", -1) < 0 &&
         Wh_GetIntValue(L"barAllMonitorsIsland", -1) < 0 &&
         Wh_GetIntValue(L"appNameIsland", -1) < 0) {
+        return;
+    }
+    // (Second step.) The bar's items at its two ends were on the side the
+    // order gave them in the old fork: the original's switch for that, which
+    // is off by default (the clock goes where the sides are even then, and an
+    // item changes sides by itself).
+    if (Wh_GetIntValue(L"islandBarFixedSides", -1) < 0) {
+        Wh_SetIntValue(L"islandBarFixedSides", 1);
+    }
+    if (done >= 1) {
         return;
     }
     IslandLog(L"Turning the old fork's settings into the new ones");
