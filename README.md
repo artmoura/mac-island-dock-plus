@@ -21,6 +21,12 @@ agendas .ics). O fork agora é a 3.5.0 com o que ainda falta nela.
 O fork antigo, com o código próprio daqueles recursos, continua no branch
 `main` até a versão `b0996a7`.
 
+## O que o fork tira do original
+
+- Os idiomas que não são português e inglês, e o "Ajude a traduzir".
+- O manual embutido na página do mod (ficam os créditos e a licença).
+- O pet (Faísca), com seus sons, jogos e opções.
+
 ## Instalar
 
 1. No Windhawk, **Criar novo mod**.
@@ -46,6 +52,10 @@ alta com o mod
   conferir, registra e copia o resultado. Se a versão nova mexeu num trecho
   do fork, para e lista os conflitos. `./update-upstream.sh -n` só diz se há
   versão nova.
+- `tools/slim.py` — tira de cada versão do original os outros idiomas e o
+  manual, antes da mescla (chamado pelo `update-upstream.sh`).
+- `tools/keep-removed.py` — na mescla, mantém o pet de fora quando o original
+  mexe nele; qualquer outro conflito fica para resolver à mão.
 - `hooks/pre-commit` — recusa o commit de um mod que não compila. Ligue uma
   vez por cópia do repositório: `git config core.hooksPath hooks`.
 - `tools/edgelog.cpp` — registra o que está na tela quando o mouse chega na

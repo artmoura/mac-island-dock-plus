@@ -350,10 +350,6 @@ and the weather's icon sets keep their own licenses (above).
 #include <exdisp.h>
 #include <highlevelmonitorconfigurationapi.h>
 #include <imm.h>
-// Her sounds' files that aren't WAVs (Media Foundation's functions are
-// looked up, see PetDecodeMedia).
-#include <mfidl.h>
-#include <mfreadwrite.h>
 #include <mmdeviceapi.h>
 // The notification sounds (PlaySound; WIN32_LEAN_AND_MEAN leaves it out).
 #include <mmsystem.h>
@@ -1040,33 +1036,6 @@ struct {
     bool islandGlazeWorkspaces;
     // GlazeWM's workspaces without windows left out of its dots (#7116).
     bool islandGlazeHideEmpty;
-    // Faísca, the island's pet (see PetAnim): an item of the pill, and on
-    // the minimized line too (#7045, see Island::PetWanted).
-    bool islandPet;
-    bool islandPetLine;
-    // Her name (empty: "Faísca", see PetName), her color (see
-    // kPetColorPresets; islandPetOwnColor 0xRRGGBB), how often she does
-    // something by herself (0 calm, 1 normal, 2 lively) and from what use
-    // (percent) the PC works her hard (see PetBusy).
-    std::wstring islandPetName;
-    // Her sounds (see PetPlaySound): the volume (percent) and what each
-    // event does (see DecodePetSoundList).
-    int islandPetSoundVolume;
-    std::wstring islandPetSoundList;
-    int islandPetColor;
-    int islandPetOwnColor;
-    int islandPetPersonality;
-    int islandPetBusyLimit;
-    // Her size on the pill and the line (percent, see kPetSizeMin).
-    int islandPetSize;
-    // The room beside her on her small pill (percent, see kPetRoomMin).
-    int islandPetRoom;
-    // Her place on the hidden island's line, away from the screen's edge
-    // (pixels at 100%, see kPetLineShiftMin).
-    int islandPetLineShift;
-    // How fast she asks with her care on (0 calm, 1 normal, 2 attentive;
-    // see kPetCareHours).
-    int islandPetCarePace;
     // Live activities, like the iPhone's (#7134): the system alerts (charger,
     // battery, Bluetooth, Do not disturb, desktop) in a wide compact layout
     // (see Island::ActivityLayout).
@@ -1078,47 +1047,6 @@ struct {
     // a download or copy) grows the pill into its card (see
     // Island::ShowActivityCard).
     bool islandActivityCards;
-    // Faísca's color changes with her mood (see DrawPetFaisca).
-    bool islandPetMoodColor;
-    // Faísca's eyes follow the mouse (see Island::StepPets).
-    bool islandPetFollow;
-    // Faísca dances while music plays (see PetNextMove).
-    bool islandPetDance;
-    // Faísca reacts to what the PC is doing: its use (see PetBusy), the
-    // battery and Pomodoro's focus (see Island::PetMoodNow).
-    bool islandPetReacts;
-    // Faísca's glow, rings and hops may go past the pill (see
-    // Island::DrawPillPet).
-    bool islandPetLeak;
-    // Faísca's care: energy, food, water and love go down slowly while the
-    // PC is used, and she's looked after in her panel (see PetCareState).
-    bool islandPetCare;
-    // Faísca's games in her panel (see PetGames).
-    bool islandPetGames;
-    // Faísca makes sounds (see PetPlaySound).
-    bool islandPetSounds;
-    // The pill glows with Faísca: her color in its background around her, and
-    // color waves through it as she moves or reacts (see DrawPetWash).
-    bool islandPetGlow;
-    // Faísca reacts to everything the PC does (see PetReactionOn); off, to
-    // the ones whose own switch is on (shown then).
-    bool islandPetReactAll;
-    // Faísca's own reactions (with islandPetReactAll off): a new
-    // notification, files copied or moved, a download done, a screenshot, the
-    // volume, a USB device, the charger, Wi-Fi lost and back, the song, a
-    // Pomodoro ended, a reminder.
-    bool islandPetReactNotify;
-    bool islandPetReactFiles;
-    bool islandPetReactDownload;
-    bool islandPetReactScreenshot;
-    bool islandPetReactVolume;
-    bool islandPetReactUsb;
-    bool islandPetReactCharger;
-    bool islandPetReactWifiDown;
-    bool islandPetReactWifiUp;
-    bool islandPetReactSong;
-    bool islandPetReactPomodoro;
-    bool islandPetReactReminder;
     // A bubble when Num Lock is turned on or off (the main island's, like
     // Caps Lock's: #7178; see Island::ShowLockKey).
     bool islandNumLock;
@@ -1152,10 +1080,6 @@ struct {
     // and its card in the list (#6997; see Island::BannerHasCode,
     // NotificationPanel::CardCode).
     bool islandCopyCodes;
-    // With her care and her games on, Faísca bored asks to play on the pill
-    // now and then: a little hop and a pleading look (see Island::StepPets,
-    // kPetPleadGap).
-    bool islandPetAskPlay;
     int islandNotchCurve;
     bool islandNotchEach;
     // Whose line opens the island (0 every one's, else 1 + the notch).
@@ -1456,10 +1380,7 @@ constexpr int kFillColorDialog = kCustomColors;
 constexpr int kLyricsColorDialog = kFillColorDialog + 3;
 constexpr int kVisualizerColorDialog = kLyricsColorDialog + 1;
 constexpr int kBatteryColorDialog = kVisualizerColorDialog + 1;
-// (Faísca's own color, see islandPetOwnColor, and the Vice theme's, see
-// islandViceOwnColor.)
-constexpr int kPetColorDialog = kBatteryColorDialog + 1;
-constexpr int kViceColorDialog = kPetColorDialog + 1;
+constexpr int kViceColorDialog = kBatteryColorDialog + 1;
 // (And an icon's own color: this plus its code.)
 constexpr int kIconColorDialog = kViceColorDialog + 1;
 std::array<int, kCustomColors> g_customColors = {
@@ -1745,9 +1666,7 @@ void StoreProfileString(PCWSTR name, PCWSTR value) {
          wcscmp(name, L"islandIconFolder") == 0 ||
          wcscmp(name, L"islandIconFiles") == 0 ||
          wcscmp(name, L"islandTextFont") == 0 ||
-         wcscmp(name, L"islandClockFont") == 0 ||
-         wcscmp(name, L"islandPetName") == 0 ||
-         wcscmp(name, L"islandPetSoundList") == 0)) {
+         wcscmp(name, L"islandClockFont") == 0)) {
         SaveOwnLookSoon();
         return;
     }
@@ -14319,8 +14238,6 @@ enum class IslandItem {
     // text is the button's number, or "s" and the bar's place in
     // thousandths; see Island::ShowActivityCard).
     ActivityButton,
-    // Faísca, the pet (see PillGroup::Pet).
-    Pet,
 };
 
 bool IsPrivacyItem(IslandItem item) {
@@ -14373,7 +14290,6 @@ bool HasItemTip(IslandItem item) {
         case IslandItem::AiUsage:
         case IslandItem::Commands:
         case IslandItem::Shelf:
-        case IslandItem::Pet:
             return true;
         // (The clock's, with the additional clocks listed in it.)
         case IslandItem::Clock:
@@ -14441,8 +14357,6 @@ constexpr int kVisualizerFont = 25;
 // the app's ID or the file: an AI agent's app, see Island::AiAgentApp; a
 // pinned command's, see UserCommand::iconPath).
 constexpr int kAppIconFont = 27;
-// Faísca, the pet (see Island::DrawPillPet).
-constexpr int kPetFont = 28;
 // A separator between two groups of the pill (see IsPillSeparator): a thin
 // line, drawn across the pill; it comes with the group after it.
 constexpr int kPillSeparatorFont = 40;
@@ -14557,7 +14471,6 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Windhawk needs about 60 MB less memory to install and update the mod.\n"
          L"The calendar shows all of your own events of a day, the list scrolling (4 before).\n"
          L"{AiPillLimit}AI usage: choose which of Claude Code's and Codex's limits the pill shows (the closest to its limit, the 5-hour session, the week or both) and what each shows.\n"
-         L"{PetLineShift}Faísca on the hidden island: a slider moves her away from the screen's edge, so she and her glow fit on the screen (Faísca section).\n"
          L"#Fixes\n"
          L"A full review of the mod fixed small problems in alarms, song lyrics, the weather, updates, online calendars, notes and folders on two monitors, backups and the dock.\n"
          L"The island no longer freezes when a network folder stops answering or when you copy something very large (like many cells in Excel).\n"
@@ -14578,7 +14491,6 @@ const ReleaseNotes kReleaseNotes[] = {
          L"O Windhawk precisa de uns 60 MB a menos de memória para instalar e atualizar o mod.\n"
          L"O calendário mostra todos os seus eventos do dia, com a lista rolando (antes eram 4).\n"
          L"{AiPillLimit}Uso de IA: escolha quais limites do Claude Code e do Codex a pílula mostra (o mais perto do limite, a sessão de 5 horas, a semana ou os dois) e o que cada um mostra.\n"
-         L"{PetLineShift}Faísca na ilha escondida: um controle afasta ela da borda da tela, para ela e o brilho caberem na tela (seção Faísca).\n"
          L"#Correções\n"
          L"Uma revisão completa do mod corrigiu pequenos problemas em alarmes, letras de música, clima, atualizações, agendas online, notas e pastas com dois monitores, backups e a dock.\n"
          L"A ilha não trava mais quando uma pasta de rede para de responder ou quando você copia algo muito grande (como muitas células no Excel).\n"
@@ -16818,31 +16730,6 @@ D2D1_RECT_F MusicLineRect(float centerX,
             edgeY + thin};
 }
 
-// Faísca, the island's pet (islandPet; it grew from the line's pet, #7045):
-// a small orb of light with two soft eyes, an item of the pill of its own
-// (and, with islandPetLine, on the minimized line). Its eyes follow the
-// mouse, it blinks, does little things by itself, dances with the music and
-// shows what the PC is doing (see PetMoodFor). One PetAnim for each pet
-// drawn; the island steps it only while something moves (see
-// Island::PetTick). The look's sizes are fractions of the pet's height `h`.
-constexpr WCHAR kGlyphPet = 0xE945;
-// How far it shows against the screen's edge on the line, along the top or
-// bottom and along a side, and its height there (scale 1).
-constexpr float kPetThickness = 22;
-constexpr float kPetSideThickness = 28;
-constexpr float kPetLineSize = 20;
-// The island looks at the mouse this often while a pet shows and the mouse
-// moves (her eyes following it), this often while she's idle, a picture
-// this often while it works hard or dances (at most), and this often while
-// it sleeps (the z drifting up).
-constexpr UINT_PTR kPetTimerId = 95;
-constexpr UINT kPetPollMs = 100;
-constexpr UINT kPetIdleMs = 250;
-constexpr UINT kPetFrameMs = 33;
-constexpr UINT kPetSleepMs = 250;
-// After this long asleep she rests drawn still, without the z (see
-// PetAnim::resting): the island stops drawing for her.
-constexpr double kPetSleepStillSeconds = 120;
 // The Vice theme's neon flowing (islandViceFlow): its own timer, a step
 // about 30 times a second (see Island::UpdateViceFlowTimer). Windows'
 // timers go by its 15.6 ms tick: a 33 ms one comes every third tick (21 a
@@ -16850,4462 +16737,15 @@ constexpr double kPetSleepStillSeconds = 120;
 // one step each kIdleFrameSeconds at most).
 constexpr UINT_PTR kViceFlowTimerId = 102;
 constexpr UINT kViceFlowMs = 30;
-// Asleep after this long without the mouse or the keyboard.
-constexpr double kPetSleepSeconds = 60;
-// The eyes look all the way at the mouse from this far (scale 1).
-constexpr float kPetLookReach = 180;
-// Where the eyes look for the mouse `dx`, `dy` away (pixels at `scale`):
-// towards it, all the way from kPetLookReach on; ahead within a pixel.
-D2D1_POINT_2F PetLookAt(float dx, float dy, float scale) {
-    const float distance = std::hypot(dx, dy);
-    if (distance >= 1) {
-        const float share = std::min(1.0f, distance / (kPetLookReach * scale));
-        return {dx / distance * share, dy / distance * share};
-    }
-    return {0, 0};
-}
-// The longest name (islandPetName).
-constexpr size_t kPetNameMax = 16;
-// On the pill: as tall as this share of the pill (a little wider), and
-// its ask bubble every this many seconds.
-constexpr float kPetPillShare = 0.86f;
-constexpr double kPetBubblePeriod = 12;
-// From what use (percent) of the processor, the memory or the graphics card
-// it works hard (islandPetBusyLimit, a slider).
-constexpr int kPetBusyMin = 50;
-constexpr int kPetBusyMax = 100;
-constexpr int kPetBusyDefault = 85;
-constexpr int kPetBusyStep = 5;
-// Her size, in percent of the item's height (islandPetSize, a
-// slider). Up to 160% for big screens at a small scale (a 32" 4K at 100%
-// left her a few millimeters tall on the line, Discord); over 100% she has
-// her own window over the island (see PetWindowWanted).
-constexpr int kPetSizeMin = 70;
-constexpr int kPetSizeMax = 160;
-constexpr int kPetSizeDefault = 100;
-constexpr int kPetSizeStep = 5;
-// The room her small pill keeps beside her when she's alone on the hidden
-// island (islandPetRoom, a slider, % of the usual room).
-constexpr int kPetRoomMin = 0;
-constexpr int kPetRoomMax = 300;
-constexpr int kPetRoomDefault = 100;
-constexpr int kPetRoomStep = 10;
-// How far her place on the hidden island's line moves away from the
-// screen's edge (towards it below 0), in pixels at 100% (islandPetLineShift,
-// a slider; see LinePetPlace).
-constexpr int kPetLineShiftMin = -10;
-constexpr int kPetLineShiftMax = 30;
-constexpr int kPetLineShiftDefault = 0;
-constexpr int kPetLineShiftStep = 2;
-
-enum class PetMood {
-    Idle,
-    Music,
-    Notify,
-    Focus,
-    Cpu,
-    Ram,
-    Gpu,
-    Tired,
-    Sleep,
-    Hungry,
-    Thirsty,
-    Lonely,
-    Holding,
-    // Her fun low (her games on, see PetCareNeedOf): bored, then moping.
-    Bored,
-    Moping
-};
-constexpr int kPetMoods = (int)PetMood::Moping + 1;
-// What care asks for (see Island::PetCareNeed).
-enum class PetNeed { None, Hungry, Thirsty, Lonely, Bored, Moping };
-// Something that happens to it, played once (see PetAnim::Trigger).
-enum class PetEvent { Notify, Eat, Drink, Love, Wake, Happy };
-
-// How it looks in a mood: its light, size and height, how open the eyes are
-// and their slant, happy eyes (the lower lids up), the color lost, bluer,
-// warmer, the top lids down, redder (angry), the eyes squeezed (a V, as
-// when frustrated) and wide open.
-struct PetLookParams {
-    float glow;
-    float size;
-    float y;
-    float open;
-    float slant;
-    float happy;
-    float sat;
-    float cool;
-    float warm;
-    float lid;
-    float red;
-    float squeeze;
-    float wide;
-};
-// (By PetMood; asleep, the lids come all the way down.)
-constexpr PetLookParams kPetLooks[kPetMoods] = {
-    {0.85f, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0.9f, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0.8f, 0.96f, 0, 0.7f, 0.12f, 0, 0, 0, 0, 0.35f, 0, 0, 0},
-    {1, 1, 0, 0.78f, 0.16f, 0, 0, 0, 0.55f, 0.28f, 0, 0, 0},
-    {0.9f, 1.1f, 0.02f, 1.1f, -0.06f, 0, 0, 0.12f, 0, 0, 0, 0, 0},
-    {1, 1, 0, 0.85f, 0.2f, 0, 0, 0, 0.15f, 0.14f, 0, 0, 0},
-    {0.45f, 0.94f, 0.04f, 0.6f, 0, 0, 0.3f, 0, 0, 0.5f, 0, 0, 0},
-    {0.32f, 0.92f, 0.05f, 1, 0, 0, 0.2f, 0.1f, 0, 1, 0, 0, 0},
-    {0.6f, 0.9f, 0.02f, 0.7f, -0.12f, 0, 0, 0, 0.45f, 0.28f, 0, 0, 0},
-    {0.58f, 0.9f, 0.02f, 0.75f, -0.12f, 0, 0.75f, 0, 0, 0.2f, 0, 0, 0},
-    {0.55f, 0.92f, 0.09f, 0.9f, -0.5f, 0, 0, 0.55f, 0, 0.18f, 0, 0, 0},
-    {0.95f, 1.04f, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0},
-    // (Bored: heavy lids, a little duller; moping: sad brows, cooler.)
-    {0.7f, 0.97f, 0.03f, 0.8f, 0, 0, 0.15f, 0, 0, 0.42f, 0, 0, 0},
-    {0.5f, 0.92f, 0.07f, 0.85f, -0.45f, 0, 0.25f, 0.4f, 0, 0.25f, 0, 0, 0},
-};
-
-// All the look's fields, each one on its own in the two below.
-using PetLookField = float PetLookParams::*;
-constexpr PetLookField kPetLookFields[] = {
-    &PetLookParams::glow,  &PetLookParams::size,    &PetLookParams::y,
-    &PetLookParams::open,  &PetLookParams::slant,   &PetLookParams::happy,
-    &PetLookParams::sat,   &PetLookParams::cool,    &PetLookParams::warm,
-    &PetLookParams::lid,   &PetLookParams::red,     &PetLookParams::squeeze,
-    &PetLookParams::wide};
-static_assert(std::size(kPetLookFields) * sizeof(float) ==
-                  sizeof(PetLookParams),
-              "every field of the look");
-
-// `look` a share `t` of the way to `to`.
-void PetBlend(PetLookParams& look, const PetLookParams& to, float t) {
-    for (const PetLookField field : kPetLookFields) {
-        look.*field += (to.*field - look.*field) * t;
-    }
-}
-
-bool PetLookNear(const PetLookParams& a, const PetLookParams& b) {
-    constexpr float kNear = 0.004f;
-    for (const PetLookField field : kPetLookFields) {
-        if (!(std::fabs(a.*field - b.*field) < kNear)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// A feeling over the mood for a moment (see PetAnim::Emote): its look takes
-// over the mood's for the values it says, blending in and out like the
-// moods, with a motion of its own (see DrawPetFaisca).
-enum class PetEmotion {
-    Smile,
-    Giggle,
-    Proud,
-    Angry,
-    Frustrated,
-    Startled,
-    Sad,
-    Yawn,
-    Sneeze,
-    Curious,
-    Bliss
-};
-constexpr int kPetEmotions = (int)PetEmotion::Bliss + 1;
-// How long each one lasts by itself (seconds).
-constexpr double kPetEmotionLife[kPetEmotions] = {1.3, 1.2, 1.8, 2.2,
-                                                  2,   0.9, 2.4, 1.6,
-                                                  1.2, 1.8, 2.4};
-
-// The values a feeling sets over the mood's look.
-void PetEmotionLook(PetLookParams& look, PetEmotion emotion) {
-    switch (emotion) {
-        case PetEmotion::Smile:
-        case PetEmotion::Giggle:
-            look.happy = 1;
-            break;
-        case PetEmotion::Proud:
-            look.happy = 1;
-            look.glow = 1.25f;
-            look.size = 1.06f;
-            break;
-        case PetEmotion::Angry:
-            look.slant = 0.9f;
-            look.lid = 0.32f;
-            look.open = 1;
-            look.red = 0.6f;
-            look.glow = 1;
-            break;
-        case PetEmotion::Frustrated:
-            look.squeeze = 1;
-            look.open = 0.45f;
-            look.slant = 0.25f;
-            look.sat = 0.15f;
-            break;
-        case PetEmotion::Startled:
-            look.wide = 1;
-            look.open = 1.2f;
-            look.lid = 0;
-            look.glow = 1.1f;
-            break;
-        case PetEmotion::Sad:
-            look.slant = -0.55f;
-            look.lid = 0.22f;
-            look.open = 0.85f;
-            look.cool = 0.4f;
-            break;
-        case PetEmotion::Yawn:
-            look.open = 0.14f;
-            look.lid = 0.4f;
-            break;
-        case PetEmotion::Sneeze:
-            look.squeeze = 0.6f;
-            look.open = 0.3f;
-            break;
-        case PetEmotion::Curious:
-            look.wide = 0.45f;
-            look.open = 1.08f;
-            look.slant = -0.1f;
-            break;
-        case PetEmotion::Bliss:
-            look.happy = 1;
-            look.glow = 1.15f;
-            look.red = 0.15f;
-            break;
-    }
-}
-
-// What she shows when the PC does something (see Island::PetReact): a
-// feeling, a little picture beside her (see DrawPetProp) for a while, and
-// a color wave through the pill.
-enum class PetReaction {
-    FileCopy,
-    FileMove,
-    Download,
-    Screenshot,
-    Volume,
-    Usb,
-    Charger,
-    WifiDown,
-    WifiUp,
-    Song,
-    PomodoroDone,
-    Reminder
-};
-constexpr int kPetReactions = (int)PetReaction::Reminder + 1;
-// (A new notification has its own switch too, after the reactions.)
-constexpr int kPetReactNotify = kPetReactions;
-enum class PetProp {
-    Copy,
-    Move,
-    Download,
-    Flash,
-    Waves,
-    Plug,
-    Bolt,
-    Question,
-    Wifi,
-    Note,
-    Check,
-    Alarm
-};
-struct PetReactionLook {
-    PetEmotion emotion;
-    PetProp prop;
-    double life;
-};
-// (By PetReaction.)
-constexpr PetReactionLook kPetReactionLooks[kPetReactions] = {
-    {PetEmotion::Curious, PetProp::Copy, 1.6},
-    {PetEmotion::Smile, PetProp::Move, 1.7},
-    {PetEmotion::Proud, PetProp::Download, 1.5},
-    {PetEmotion::Startled, PetProp::Flash, 0.9},
-    {PetEmotion::Smile, PetProp::Waves, 1.2},
-    {PetEmotion::Curious, PetProp::Plug, 1.6},
-    {PetEmotion::Proud, PetProp::Bolt, 1.6},
-    {PetEmotion::Sad, PetProp::Question, 2.2},
-    {PetEmotion::Smile, PetProp::Wifi, 1.4},
-    {PetEmotion::Giggle, PetProp::Note, 1.4},
-    {PetEmotion::Proud, PetProp::Check, 1.8},
-    {PetEmotion::Startled, PetProp::Alarm, 1.6},
-};
-
-// Each reaction's own switch, by PetReaction (copying and moving files share
-// one), then the notification's (kPetReactNotify).
-using PetReactSwitch = bool decltype(g_settings)::*;
-constexpr PetReactSwitch kPetReactSwitches[kPetReactions + 1] = {
-    &decltype(g_settings)::islandPetReactFiles,
-    &decltype(g_settings)::islandPetReactFiles,
-    &decltype(g_settings)::islandPetReactDownload,
-    &decltype(g_settings)::islandPetReactScreenshot,
-    &decltype(g_settings)::islandPetReactVolume,
-    &decltype(g_settings)::islandPetReactUsb,
-    &decltype(g_settings)::islandPetReactCharger,
-    &decltype(g_settings)::islandPetReactWifiDown,
-    &decltype(g_settings)::islandPetReactWifiUp,
-    &decltype(g_settings)::islandPetReactSong,
-    &decltype(g_settings)::islandPetReactPomodoro,
-    &decltype(g_settings)::islandPetReactReminder,
-    &decltype(g_settings)::islandPetReactNotify,
-};
-
-// Whether she reacts to it (a PetReaction, or kPetReactNotify): only while
-// she reacts to the PC (islandPetReacts), to all of it
-// (islandPetReactAll) or to that one (its own switch, shown with "All
-// reactions" off; copying and moving files share one).
-bool PetReactionOn(int which) {
-    if (!g_settings.islandPetReacts) {
-        return false;
-    }
-    if (g_settings.islandPetReactAll) {
-        return true;
-    }
-    return which >= 0 && which < (int)std::size(kPetReactSwitches) &&
-           g_settings.*kPetReactSwitches[which];
-}
-
-// What the island tells the pet (see Island::PetMoodNow).
-struct PetInputs {
-    // An event playing (see PetAnim::EventOn).
-    bool event = false;
-    // Do not disturb, or no mouse nor keyboard for a while.
-    bool quiet = false;
-    bool asleep = false;
-    // A file dragged over the island.
-    bool holding = false;
-    PetNeed need = PetNeed::None;
-    // The processor, the memory or the graphics card held over the limit
-    // (see PetBusy), else Idle.
-    PetMood busy = PetMood::Idle;
-    // The battery low and not charging; Pomodoro's focus going; music.
-    bool tired = false;
-    bool focus = false;
-    bool music = false;
-};
-
-// The mood shown, the first that applies: an event, asleep, holding a file,
-// a need, working hard, tired, focused, music, bored (her fun low), else
-// idle.
-PetMood PetMoodFor(const PetInputs& in) {
-    if (in.event) {
-        return PetMood::Notify;
-    }
-    if (in.quiet || in.asleep) {
-        return PetMood::Sleep;
-    }
-    if (in.holding) {
-        return PetMood::Holding;
-    }
-    switch (in.need) {
-        case PetNeed::Hungry:
-            return PetMood::Hungry;
-        case PetNeed::Thirsty:
-            return PetMood::Thirsty;
-        case PetNeed::Lonely:
-            return PetMood::Lonely;
-        default:
-            break;
-    }
-    if (in.busy == PetMood::Cpu || in.busy == PetMood::Ram ||
-        in.busy == PetMood::Gpu) {
-        return in.busy;
-    }
-    if (in.tired) {
-        return PetMood::Tired;
-    }
-    if (in.focus) {
-        return PetMood::Focus;
-    }
-    // (With music she dances rather than being bored.)
-    if (in.music) {
-        return PetMood::Music;
-    }
-    return in.need == PetNeed::Bored    ? PetMood::Bored
-           : in.need == PetNeed::Moping ? PetMood::Moping
-                                        : PetMood::Idle;
-}
-
-// Working hard: the processor's, the memory's or the graphics card's use
-// over the limit 5 s before it shows, under it 10 s before it goes; the
-// busiest of the ones shown.
-constexpr double kPetBusyShowSeconds = 5;
-constexpr double kPetBusyLeaveSeconds = 10;
-struct PetBusy {
-    double overSince[3] = {};
-    double underSince[3] = {};
-    bool shown[3] = {};
-    // `use`: the processor's, the memory's and the graphics card's use in
-    // percent (-1 unknown), measured at `now`.
-    PetMood Update(double now, const int use[3], int limit) {
-        int busiest = -1;
-        for (int i = 0; i < 3; i++) {
-            if (use[i] >= 0 && use[i] >= limit) {
-                underSince[i] = 0;
-                if (overSince[i] <= 0) {
-                    overSince[i] = now;
-                }
-                if (now - overSince[i] >= kPetBusyShowSeconds) {
-                    shown[i] = true;
-                }
-            } else {
-                overSince[i] = 0;
-                if (underSince[i] <= 0) {
-                    underSince[i] = now;
-                }
-                if (now - underSince[i] >= kPetBusyLeaveSeconds) {
-                    shown[i] = false;
-                }
-            }
-            if (shown[i] && (busiest < 0 || use[i] > use[busiest])) {
-                busiest = i;
-            }
-        }
-        return busiest == 0   ? PetMood::Cpu
-               : busiest == 1 ? PetMood::Ram
-               : busiest == 2 ? PetMood::Gpu
-                              : PetMood::Idle;
-    }
-};
-
-// The beat it dances to: the visualizer's beats (see Island::m_vizBeats)
-// when they come like a tempo (the count slides toward them), else a steady
-// 112 beats a minute.
-constexpr double kPetSteadyBeat = 60.0 / 112;
-struct PetBeat {
-    double period = kPetSteadyBeat;
-    double origin = 0;
-    double heardAt = 0;
-    void Heard(double now) {
-        const double gap = now - heardAt;
-        if (heardAt > 0 && gap >= 0.3 && gap <= 1.0) {
-            const double at = (now - origin) / period;
-            period += (gap - period) * 0.25;
-            origin = now - (at + (std::round(at) - at) * 0.5) * period;
-        }
-        heardAt = now;
-    }
-    // (No beat for a while: the steady one, from where the count is.)
-    void Settle(double now) {
-        if (period != kPetSteadyBeat && now - heardAt > 4) {
-            const double at = (now - origin) / period;
-            period = kPetSteadyBeat;
-            origin = now - at * period;
-        }
-    }
-    double Position(double now) const { return (now - origin) / period; }
-};
-
-// A random number in [0, 1) from a state (not zero) that moves on.
-double PetRandom(uint32_t& state) {
-    state ^= state << 13;
-    state ^= state >> 17;
-    state ^= state << 5;
-    return (state >> 8) / 16777216.0;
-}
-
-double PetEase(double t) {
-    t = std::clamp(t, 0.0, 1.0);
-    return t * t * (3 - 2 * t);
-}
-
-// How open the eyes are `since` seconds into a blink: shut fast, a moment
-// shut, open slower (0.23 s in all).
-constexpr double kPetBlinkSeconds = 0.23;
-double PetBlinkOpen(double since) {
-    if (since < 0 || since >= kPetBlinkSeconds) {
-        return 1;
-    }
-    if (since < 0.07) {
-        return 1 - PetEase(since / 0.07);
-    }
-    return since < 0.1 ? 0 : PetEase((since - 0.1) / 0.13);
-}
-
-// How long until the next blink, from a random number `r` in [0, 1).
-double PetBlinkDelay(double r) {
-    return 2 + 4 * std::clamp(r, 0.0, 1.0);
-}
-
-// The dance's moves: bounce, sway, a double hop, a spin, a hop aside, a
-// wiggle, a shimmy, a nod, a twirl, a wave and (now and then) joy. The next
-// one from two random numbers, never the one before again.
-enum PetMove {
-    kPetBounce,
-    kPetSway,
-    kPetDouble,
-    kPetSpin,
-    kPetSideHop,
-    kPetWiggle,
-    kPetShimmy,
-    kPetNod,
-    kPetTwirl,
-    kPetWave,
-    kPetJoy,
-    kPetMoves
-};
-int PetNextMove(int last, double pick, double joy) {
-    static constexpr int kChoices[12] = {
-        kPetBounce, kPetSway,  kPetDouble, kPetSpin,   kPetSideHop, kPetWiggle,
-        kPetShimmy, kPetNod,   kPetTwirl,  kPetWave,   kPetBounce,  kPetSway};
-    int move = joy < 0.09 ? kPetJoy
-                          : kChoices[std::clamp((int)(pick * 12), 0, 11)];
-    if (move == last) {
-        move = (move + 1) % kPetMoves;
-    }
-    return move;
-}
-
-// What she does by herself while idle: look around, hop, spin, stretch,
-// yawn, sneeze, wiggle, peek (down out of sight and back), look curious,
-// sparkle and look up at the sky. The next one from a random number (a hop
-// twice as often), and how long each lasts.
-enum PetAct {
-    kPetActNone,
-    kPetLook,
-    kPetHop,
-    kPetTurn,
-    kPetStretch,
-    kPetYawn,
-    kPetSneeze,
-    kPetShake,
-    kPetPeek,
-    kPetWonder,
-    kPetSparkle,
-    kPetSky,
-    kPetActs
-};
-int PetNextAct(double pick) {
-    static constexpr int kChoices[12] = {
-        kPetLook,  kPetHop,  kPetTurn,   kPetStretch, kPetYawn,    kPetSneeze,
-        kPetShake, kPetPeek, kPetWonder, kPetSparkle, kPetSky,     kPetHop};
-    return kChoices[std::clamp((int)(pick * 12), 0, 11)];
-}
-double PetActSeconds(int act) {
-    static constexpr double kSeconds[kPetActs] = {0,   2.4, 0.8, 1.1,
-                                                  1.4, 1.6, 1.2, 1,
-                                                  2,   1.8, 1.2, 1.8};
-    return kSeconds[std::clamp(act, 0, kPetActs - 1)];
-}
-
-// What she does by herself while bored (see PetAnim::Step): looks around
-// mostly, yawns, now and then a stretch.
-int PetBoredAct(double pick) {
-    return pick < 0.55 ? kPetLook : pick < 0.85 ? kPetYawn : kPetStretch;
-}
-
-// The ask bubble's share shown `since` seconds into its `period` (3.5 s of
-// it, the last 0.4 s fading); 0 while it rests.
-float PetBubbleShown(double since, double period) {
-    if (period <= 0) {
-        return 0;
-    }
-    const double at = std::fmod(std::fmod(since, period) + period, period);
-    if (at > 3.5) {
-        return 0;
-    }
-    return at > 3.1 ? (float)(1 - (at - 3.1) / 0.4) : 1.0f;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Faísca's sounds (islandPetSounds), off unless chosen. Each of 25 events has
-// its own switch and its own source: the island's (synthesized here, with
-// oscillators, envelopes, filters and a small room), a pack downloaded when
-// chosen (kPetSoundPacks), or a file of the user's (.wav, .mp3...).
-//
-// Playing: PetPlaySound, from any thread, checks the cheap things first and
-// queues a request. One audio thread (started by the first sound, ended
-// after kPetSoundIdleMs of silence) makes or finds each sound's samples,
-// mixes the ones playing and feeds a waveOut stream (winmm is already
-// linked; XAudio2 would add a library, and WASAPI a thread of its own per
-// stream). Files are read on a loader thread, so the mix never waits for
-// the disk or for a decoder. Nothing runs, and nothing is kept in memory,
-// while no sound plays.
-
-// The events she makes a sound for (the order of kPetSoundInfo).
-enum class PetSound {
-    Notify,
-    Eat,
-    Drink,
-    Love,
-    Tap,
-    Angry,
-    Frustrated,
-    Proud,
-    Startled,
-    Yawn,
-    Sneeze,
-    FileCopy,
-    FileMove,
-    Download,
-    Screenshot,
-    Charger,
-    Usb,
-    WifiDown,
-    WifiUp,
-    Song,
-    PomodoroDone,
-    Reminder,
-    GameCatch,
-    GameMiss,
-    GameRecord,
-    Count
-};
-constexpr int kPetSounds = (int)PetSound::Count;
-
-// Plays the event's sound if her sounds are on, that event is on, no
-// full-screen app is in front and Do not disturb is off. From any thread; it
-// returns at once (the sound is made and mixed on the audio thread).
-// What became of one of her sounds: none for that (or the same one just
-// played), played, or why not (her sounds off, that sound off, a
-// full-screen app, Do not disturb). Her panel says it (see PetLogNote).
-enum class PetSoundOutcome { None, Played, Off, EventOff, FullScreen, Quiet };
-PetSoundOutcome PetPlaySound(PetSound sound);
-// The same for the settings' play button: this event's own source, whatever
-// its switch says, read again from its file.
-void PetPreviewSound(PetSound sound);
-
-// Each event: the name it is stored and named in a pack's files under
-// (<key>.wav), and its name in the list.
-struct PetSoundInfo {
-    PCWSTR key;
-    PCWSTR english;
-    PCWSTR portuguese;
-};
-constexpr PetSoundInfo kPetSoundInfo[kPetSounds] = {
-    {L"notify", L"Notification", L"Notificação"},
-    {L"eat", L"Eating", L"Comer"},
-    {L"drink", L"Drinking", L"Beber"},
-    {L"love", L"Affection", L"Carinho"},
-    {L"tap", L"A tap", L"Tapinha"},
-    {L"angry", L"Angry", L"Brava"},
-    {L"frustrated", L"Frustrated", L"Frustrada"},
-    {L"proud", L"Proud", L"Orgulhosa"},
-    {L"startled", L"Startled", L"Susto"},
-    {L"yawn", L"A yawn", L"Bocejo"},
-    {L"sneeze", L"A sneeze", L"Espirro"},
-    {L"file-copy", L"File copied", L"Arquivo copiado"},
-    {L"file-move", L"File moved", L"Arquivo movido"},
-    {L"download", L"Download finished", L"Download terminou"},
-    {L"screenshot", L"Screenshot", L"Print de tela"},
-    {L"charger", L"Charger plugged in", L"Carregador"},
-    {L"usb", L"USB connected", L"USB conectado"},
-    {L"wifi-down", L"Wi-Fi lost", L"Wi-Fi caiu"},
-    {L"wifi-up", L"Wi-Fi back", L"Wi-Fi voltou"},
-    {L"song", L"Song changed", L"Música mudou"},
-    {L"pomodoro-done", L"Pomodoro finished", L"Pomodoro acabou"},
-    {L"reminder", L"Reminder", L"Lembrete"},
-    {L"game-catch", L"Game: caught", L"Jogo: pegou"},
-    {L"game-miss", L"Game: missed", L"Jogo: errou"},
-    {L"game-record", L"Game: new record", L"Jogo: recorde"},
-};
-
-// Where an event's sound comes from: synthesized, a file of the user's, or
-// a downloaded pack (kPetSounds source - kPetSourcePack).
-constexpr int kPetSourceNative = 0;
-constexpr int kPetSourceFile = 1;
-constexpr int kPetSourcePack = 2;
-
-// The packs: the folder each is kept in (in the mod's storage, under
-// "sound-packs"), its name, where its files are (one https folder, one
-// <key>.wav for each event of kPetSoundInfo: mono or stereo, any rate, 8 to
-// 32 bit, a few seconds at most). Only the files' addresses are asked for:
-// nothing about the user is sent. (A file the pack lacks leaves its event
-// with the island's own sound.) Glass is caliberda's, CC BY 4.0, from
-// github.com/cesarkali/faisca-sounds at a fixed commit; each file is kept
-// only if its SHA-256 is the one here (the files as reviewed), 64 hex digits
-// for each event, in kPetSoundInfo's order.
-constexpr PCWSTR kPetSoundPackUrl =
-    L"https://cdn.jsdelivr.net/gh/cesarkali/faisca-sounds@"
-    L"cec274cecb7fc00a3db68b35bfbea58cfd07d7f2/glass/";
-constexpr char kPetSoundPackHashes[] =
-    "cfd65db737b3e8b86fe8a65008fca8005d3f2eefabd88fb29d6f1b286d7041ec"
-    "91cfa64d2ef89e4e9f6190c74bf22ab4496ee8586d63dc4b30ecab6e8c97b60b"
-    "587fa6bf173a5740c28950fdce02beaf417788d9638f19a0fa5aba5ac5783d80"
-    "92ef69aff1ec8fdd4e3445b604238b43a6219d6c2bca5fa0aa804912be8e9035"
-    "2d6c503e3eca1d01e5ab3fd378e9dcb75bab59bdee302a9fd57a30c00804011a"
-    "a8a0ea3df97db6b11656f3fa6a47b41bdd3dc78b9994df83e1388b2a995f969e"
-    "75f98f7dc35e78e04bb02d8ac0b965923d74967171dac76e95fa176e105add7d"
-    "fa807d3e89461694ab3813e8f8f202f9052c51147ecd23abc1385c5970c6e34c"
-    "b36913a847a5f446d9209dfc4bc0a5025ae5d838162fd3c5c65ec4adcbe92658"
-    "aacf5f6b8a456e0f5cf3f10fe0d0ff5ec6dd140c4b68032fc6a3b8550508b523"
-    "f434fbe8af406e2036294fe69ab18047423a646ebf5f7aea3cb4928cf2d4b8fc"
-    "5526efd18078ddf86d0b41e32aac2d3327576fc310f9f59efe9935cf1351fd34"
-    "a1f5c94dccc0532e8eec2f54fd2ee4cd9396daf6c7e9c8156dec496167222b9c"
-    "2aa7c417100ce1bcab844aed8e5f7739285ecb7e30b0bad3b1aad886af8de79a"
-    "897977a9e94476ad7373cdc9fdb9632ff801ba5594e27a0f3608715f0255fd79"
-    "aade7b1bb894ba8f729e8d74bc6f0efcf5f69e598984b80e60f2831335664714"
-    "3ebf67c7666af6411967d8dc2e05fafaccbf84a96a087ad51d9a5213a2ba2081"
-    "c9f68c300bd63052b5e3b8fd631c4ed9dbaccdb42437efe1098c42a6397c88e4"
-    "5284c6222901c7c61a3ee79cbddde1d7fe56b93f5eb09986eff834ba343a338b"
-    "88ee666726afcec8f2afce8b118116a2305d4405f29d0cc6fecfea37de37f9ae"
-    "3314acc00bbafbe1a67c1315fe8570714266a117a73d0bc6910496ebcbe07872"
-    "7cc3292067d757aa4abfb494947cd0a3288ba685ac36539417b3d1722a7c664d"
-    "c2e7f01a0f47cb9d98316f46c39f593671db916b8e47ed1617bde8a99122c9bd"
-    "a52c0e1a5ab7a2e9d040292f80f0d385daa7c0721a0706c670c269ccf01a2aaf"
-    "0d42324d48d0e1f86bd61161e7c9a21108f4cd3ac41252e737ab4f5952af6056";
-struct PetSoundPack {
-    PCWSTR folder;
-    PCWSTR name;
-    PCWSTR url;
-    const char* hashes;
-};
-constexpr PetSoundPack kPetSoundPacks[] = {
-    {L"glass-1", L"Glass", kPetSoundPackUrl, kPetSoundPackHashes},
-};
-constexpr int kPetSoundPackCount = (int)std::size(kPetSoundPacks);
-
-// One event of the list: on or off, its source, and its file (a file source).
-struct PetSoundSlot {
-    bool on = true;
-    int source = kPetSourceNative;
-    std::wstring path;
-};
-using PetSoundList = std::array<PetSoundSlot, kPetSounds>;
-// The sounds that come by themselves, with nothing done (a yawn, a sneeze,
-// waking up startled, a new song, which the volume's reaction uses too):
-// off until turned on. The rest on.
-constexpr bool PetSoundOnAtFirst(int sound) {
-    return sound != (int)PetSound::Yawn && sound != (int)PetSound::Sneeze &&
-           sound != (int)PetSound::Startled && sound != (int)PetSound::Song;
-}
-PetSoundList DefaultPetSoundList() {
-    PetSoundList list;
-    for (int i = 0; i < kPetSounds; i++) {
-        list[i].on = PetSoundOnAtFirst(i);
-    }
-    return list;
-}
-
-constexpr size_t kPetSoundPathMost = 400;
-// The list as stored (islandPetSoundList).
-constexpr size_t kPetSoundListRoom = 12 * 1024;
-
-// A path in the stored list: ";" and "%" written as %3B and %25.
-std::wstring PetSoundPathEscape(const std::wstring& path) {
-    std::wstring escaped;
-    for (WCHAR c : path) {
-        escaped += c == L';' ? std::wstring(L"%3B")
-                   : c == L'%' ? std::wstring(L"%25")
-                               : std::wstring(1, c);
-    }
-    return escaped;
-}
-
-std::wstring PetSoundPathUnescape(std::wstring_view text) {
-    std::wstring plain;
-    for (size_t i = 0; i < text.size(); i++) {
-        if (text[i] == L'%' && i + 2 < text.size() &&
-            text.substr(i + 1, 2) == L"3B") {
-            plain += L';';
-            i += 2;
-        } else if (text[i] == L'%' && i + 2 < text.size() &&
-                   text.substr(i + 1, 2) == L"25") {
-            plain += L'%';
-            i += 2;
-        } else {
-            plain += text[i];
-        }
-    }
-    return plain;
-}
-
-// The list read: "<key>:<0 or 1>:<source>:<path>" separated by ";", only the
-// events that aren't as at first (see PetSoundOnAtFirst; a short text for the
-// usual). Anything it
-// can't read is left out, an event named twice keeps its first line, a number
-// out of range is the usual one, and a file source without a file is native.
-PetSoundList DecodePetSoundList(std::wstring_view text) {
-    PetSoundList list = DefaultPetSoundList();
-    std::array<bool, kPetSounds> seen{};
-    if (text.size() > kPetSoundListRoom) {
-        text = text.substr(0, kPetSoundListRoom);
-    }
-    size_t start = 0;
-    while (start <= text.size()) {
-        size_t end = text.find(L';', start);
-        if (end == std::wstring_view::npos) {
-            end = text.size();
-        }
-        const std::wstring_view item = text.substr(start, end - start);
-        start = end + 1;
-        const size_t first = item.find(L':');
-        const size_t second = first == std::wstring_view::npos
-                                  ? first
-                                  : item.find(L':', first + 1);
-        const size_t third = second == std::wstring_view::npos
-                                 ? second
-                                 : item.find(L':', second + 1);
-        if (third == std::wstring_view::npos) {
-            continue;
-        }
-        const std::wstring_view key = item.substr(0, first);
-        int index = -1;
-        for (int i = 0; i < kPetSounds; i++) {
-            if (key == kPetSoundInfo[i].key) {
-                index = i;
-            }
-        }
-        if (index < 0 || seen[index]) {
-            continue;
-        }
-        seen[index] = true;
-        PetSoundSlot& slot = list[index];
-        const std::wstring_view on = item.substr(first + 1, second - first - 1);
-        slot.on = on != L"0";
-        const std::wstring_view source =
-            item.substr(second + 1, third - second - 1);
-        int number = 0;
-        bool digits = !source.empty() && source.size() <= 3;
-        for (WCHAR c : source) {
-            digits = digits && c >= L'0' && c <= L'9';
-            number = number * 10 + (c - L'0');
-        }
-        slot.source = digits && number < kPetSourcePack + kPetSoundPackCount
-                          ? number
-                          : kPetSourceNative;
-        slot.path = PetSoundPathUnescape(item.substr(third + 1));
-        if (slot.path.size() > kPetSoundPathMost) {
-            slot.path.clear();
-        }
-        if (slot.source == kPetSourceFile && slot.path.empty()) {
-            slot.source = kPetSourceNative;
-        }
-        if (slot.source != kPetSourceFile) {
-            slot.path.clear();
-        }
-    }
-    return list;
-}
-
-std::wstring EncodePetSoundList(const PetSoundList& list) {
-    std::wstring text;
-    for (int i = 0; i < kPetSounds; i++) {
-        const PetSoundSlot& slot = list[i];
-        if (slot.on == PetSoundOnAtFirst(i) &&
-            slot.source == kPetSourceNative) {
-            continue;
-        }
-        if (!text.empty()) {
-            text += L';';
-        }
-        text += std::wstring(kPetSoundInfo[i].key) + L":" +
-                (slot.on ? L"1" : L"0") + L":" +
-                std::to_wstring(slot.source) + L":" +
-                (slot.source == kPetSourceFile
-                     ? PetSoundPathEscape(slot.path)
-                     : std::wstring());
-    }
-    return text;
-}
-
-// Whether a sound plays: her sounds and that event on, no full-screen app
-// in front, no Do not disturb.
-bool PetSoundAllowed(bool master, bool eventOn, bool fullScreen, bool quiet) {
-    return master && eventOn && !fullScreen && !quiet;
-}
-
-// The volume slider (islandPetSoundVolume, percent).
-constexpr int kPetSoundVolumeMin = 0;
-constexpr int kPetSoundVolumeMax = 100;
-constexpr int kPetSoundVolumeDefault = 60;
-constexpr int kPetSoundVolumeStep = 5;
-
-// The volume as a gain.
-float PetSoundGain(int volume) {
-    return std::clamp(volume, 0, 100) / 100.0f;
-}
-
-// Samples: 16 bit, mono, kPetSoundRate.
-constexpr int kPetSoundRate = 44100;
-using PetPcm = std::vector<int16_t>;
-using PetPcmPtr = std::shared_ptr<const PetPcm>;
-// A file's sound is cut to this (it is an effect, not a song).
-constexpr int kPetSoundSecondsMost = 8;
-constexpr size_t kPetSoundFileMost = 32 * 1024 * 1024;
-
-////////////////////////////////////////////////////////////////////////////////
-// The synthesis: each sound is a few tones and bursts of noise (kPetTones,
-// kPetNoises, from the sound design), all sent a little into a room, then
-// trimmed and set to a level. Made once per sound when first needed.
-
-// The room: the seconds it goes on after the last tone, how long it takes to
-// fade, how much of it is heard, its level and its brightness.
-constexpr double kPetSoundTail = 1.1;
-constexpr double kPetRoomSeconds = 1.4;
-constexpr float kPetRoomWet = 0.2f;
-constexpr float kPetRoomGain = 0.6f;
-constexpr float kPetRoomDamp = 0.42f;
-// What goes to the room: from the tones and from the noise.
-constexpr float kPetSendTone = 0.9f;
-constexpr float kPetSendNoise = 0.6f;
-// The stored level (the design's sounds, louder), the loudest a sound may
-// be, and where the end of a sound is cut (a hair above silence).
-constexpr float kPetSoundBoost = 2.4f;
-constexpr float kPetSoundPeak = 0.9f;
-constexpr float kPetSoundTrim = 2e-4f;
-
-enum class PetOsc : unsigned char { Sine, Triangle, Saw };
-// A tone: at `at` s, `dur` s long, a wave at `freq` Hz (sliding to `glide`,
-// with a vibrato of `vib` Hz), an envelope of `attack` s then dying away,
-// a bell partial of `bell` times its level, through a low-pass at `lp` Hz.
-struct PetTone {
-    unsigned char sound;
-    PetOsc wave;
-    float freq;
-    float at;
-    float dur;
-    float vol;
-    float attack;
-    float glide;
-    float bell;
-    float lp;
-    float vib;
-};
-// A burst of noise through a band-pass (or high-pass) filter at `freq` Hz
-// (sweeping to `sweep`).
-struct PetNoise {
-    unsigned char sound;
-    bool high;
-    float at;
-    float dur;
-    float vol;
-    float freq;
-    float q;
-    float sweep;
-};
-constexpr PetTone kPetTones[] = {
-    {0, PetOsc::Sine, 880, 0, 0.7f, 0.22f, 0.005f, 0, 0.25f, 0, 0},
-    {0, PetOsc::Sine, 1318.5f, 0.12f, 0.9f, 0.18f, 0.005f, 0, 0.2f, 0, 0},
-    {1, PetOsc::Triangle, 330, 0.26f, 0.25f, 0.16f, 0.005f, 392, 0, 0, 0},
-    {2, PetOsc::Sine, 620, 0, 0.16f, 0.22f, 0.005f, 260, 0, 0, 0},
-    {2, PetOsc::Sine, 700, 0.17f, 0.16f, 0.18f, 0.005f, 300, 0, 0, 0},
-    {2, PetOsc::Sine, 1180, 0.35f, 0.07f, 0.06f, 0.005f, 0, 0, 0, 0},
-    {2, PetOsc::Sine, 1390, 0.41f, 0.07f, 0.06f, 0.005f, 0, 0, 0, 0},
-    {2, PetOsc::Sine, 1040, 0.47f, 0.07f, 0.06f, 0.005f, 0, 0, 0, 0},
-    {2, PetOsc::Sine, 1320, 0.53f, 0.07f, 0.06f, 0.005f, 0, 0, 0, 0},
-    {3, PetOsc::Triangle, 523.25f, 0, 0.9f, 0.12f, 0.005f, 0, 0, 3200, 0},
-    {3, PetOsc::Triangle, 659.25f, 0.09f, 0.9f, 0.12f, 0.005f, 0, 0, 3200, 0},
-    {3, PetOsc::Triangle, 783.99f, 0.18f, 0.9f, 0.12f, 0.005f, 0, 0, 3200, 0},
-    {3, PetOsc::Triangle, 1046.5f, 0.27f, 0.9f, 0.12f, 0.005f, 0, 0, 3200, 0},
-    {4, PetOsc::Sine, 900, 0, 0.08f, 0.22f, 0.005f, 320, 0, 0, 0},
-    {5, PetOsc::Saw, 110, 0, 0.45f, 0.14f, 0.005f, 0, 0, 420, 18},
-    {5, PetOsc::Saw, 98, 0.05f, 0.45f, 0.1f, 0.005f, 0, 0, 380, 23},
-    {6, PetOsc::Triangle, 440, 0, 0.18f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {6, PetOsc::Triangle, 370, 0.16f, 0.18f, 0.13f, 0.005f, 0, 0, 0, 0},
-    {6, PetOsc::Triangle, 294, 0.32f, 0.4f, 0.13f, 0.005f, 262, 0, 0, 0},
-    {7, PetOsc::Sine, 784, 0, 0.6f, 0.1f, 0.005f, 0, 0.2f, 0, 0},
-    {7, PetOsc::Sine, 880, 0.055f, 0.6f, 0.1f, 0.005f, 0, 0.2f, 0, 0},
-    {7, PetOsc::Sine, 1046.5f, 0.11f, 0.6f, 0.1f, 0.005f, 0, 0.2f, 0, 0},
-    {7, PetOsc::Sine, 1318.5f, 0.165f, 0.6f, 0.1f, 0.005f, 0, 0.2f, 0, 0},
-    {7, PetOsc::Sine, 1568, 0.22f, 0.6f, 0.1f, 0.005f, 0, 0.2f, 0, 0},
-    {7, PetOsc::Sine, 2093, 0.275f, 0.6f, 0.1f, 0.005f, 0, 0.2f, 0, 0},
-    {8, PetOsc::Sine, 300, 0, 0.16f, 0.2f, 0.005f, 950, 0, 0, 9},
-    {9, PetOsc::Triangle, 520, 0, 0.8f, 0.1f, 0.005f, 240, 0, 1500, 0},
-    {10, PetOsc::Sine, 400, 0, 0.3f, 0.08f, 0.005f, 700, 0, 0, 0},
-    {12, PetOsc::Sine, 660, 0.3f, 0.2f, 0.08f, 0.005f, 0, 0, 0, 0},
-    {13, PetOsc::Sine, 1046.5f, 0, 0.2f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {13, PetOsc::Sine, 784, 0.08f, 0.2f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {13, PetOsc::Sine, 523.25f, 0.16f, 0.2f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {13, PetOsc::Sine, 520, 0.3f, 0.18f, 0.2f, 0.005f, 220, 0, 0, 0},
-    {15, PetOsc::Saw, 200, 0, 0.25f, 0.1f, 0.005f, 1300, 0, 2600, 0},
-    {15, PetOsc::Sine, 1568, 0.22f, 0.4f, 0.08f, 0.005f, 0, 0.2f, 0, 0},
-    {15, PetOsc::Sine, 2093, 0.28f, 0.4f, 0.08f, 0.005f, 0, 0.2f, 0, 0},
-    {16, PetOsc::Sine, 420, 0, 0.09f, 0.2f, 0.005f, 0, 0, 0, 0},
-    {16, PetOsc::Sine, 630, 0.1f, 0.12f, 0.2f, 0.005f, 0, 0, 0, 0},
-    {17, PetOsc::Sine, 659.25f, 0, 0.3f, 0.15f, 0.005f, 0, 0, 0, 0},
-    {17, PetOsc::Sine, 523.25f, 0.22f, 0.5f, 0.15f, 0.005f, 0, 0, 0, 0},
-    {18, PetOsc::Sine, 523.25f, 0, 0.25f, 0.15f, 0.005f, 0, 0, 0, 0},
-    {18, PetOsc::Sine, 783.99f, 0.16f, 0.45f, 0.15f, 0.005f, 0, 0, 0, 0},
-    {19, PetOsc::Triangle, 783.99f, 0, 0.45f, 0.14f, 0.005f, 0, 0.15f, 0, 0},
-    {20, PetOsc::Sine, 392, 0, 1.6f, 0.16f, 0.005f, 0, 0.35f, 0, 0},
-    {20, PetOsc::Sine, 587.33f, 0.02f, 1.4f, 0.07f, 0.005f, 0, 0, 0, 0},
-    {21, PetOsc::Sine, 1046.5f, 0, 0.35f, 0.16f, 0.005f, 0, 0.2f, 0, 0},
-    {21, PetOsc::Sine, 1046.5f, 0.3f, 0.5f, 0.16f, 0.005f, 0, 0.2f, 0, 0},
-    {22, PetOsc::Triangle, 660, 0, 0.18f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {23, PetOsc::Sine, 90, 0, 0.3f, 0.3f, 0.005f, 60, 0, 0, 0},
-    {24, PetOsc::Triangle, 523.25f, 0, 0.5f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {24, PetOsc::Triangle, 659.25f, 0.1f, 0.5f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {24, PetOsc::Triangle, 783.99f, 0.2f, 0.5f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {24, PetOsc::Triangle, 1046.5f, 0.3f, 0.5f, 0.14f, 0.005f, 0, 0, 0, 0},
-    {24, PetOsc::Sine, 1046.5f, 0.45f, 1, 0.12f, 0.005f, 0, 0.3f, 0, 0},
-};
-constexpr PetNoise kPetNoises[] = {
-    {1, false, 0, 0.05f, 0.25f, 2400, 3, 0},
-    {1, false, 0.09f, 0.05f, 0.22f, 2000, 3, 0},
-    {1, false, 0.18f, 0.06f, 0.2f, 1700, 3, 0},
-    {9, false, 0.1f, 0.6f, 0.05f, 800, 0.7f, 0},
-    {10, false, 0.32f, 0.22f, 0.28f, 3200, 0.8f, 1200},
-    {11, false, 0, 0.16f, 0.18f, 900, 1.2f, 3200},
-    {11, false, 0.17f, 0.16f, 0.14f, 900, 1.2f, 3200},
-    {12, false, 0, 0.32f, 0.18f, 700, 1, 2600},
-    {14, true, 0, 0.02f, 0.35f, 5000, 1, 0},
-    {14, true, 0.06f, 0.03f, 0.28f, 4000, 1, 0},
-    {23, false, 0, 0.1f, 0.15f, 300, 0.7f, 0},
-};
-
-// A filter (a biquad, in the form that keeps its state small).
-struct PetBiquad {
-    enum Kind { LowPass, HighPass, BandPass };
-    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
-    void Set(Kind kind, double freq, double q) {
-        freq = std::clamp(freq, 20.0, kPetSoundRate * 0.45);
-        const double w = 2 * kPi * freq / kPetSoundRate;
-        const double c = std::cos(w);
-        const double alpha = std::sin(w) / (2 * q);
-        const double a0 = 1 + alpha;
-        if (kind == LowPass) {
-            b0 = (1 - c) / 2;
-            b1 = 1 - c;
-            b2 = (1 - c) / 2;
-        } else if (kind == HighPass) {
-            b0 = (1 + c) / 2;
-            b1 = -(1 + c);
-            b2 = (1 + c) / 2;
-        } else {
-            b0 = alpha;
-            b1 = 0;
-            b2 = -alpha;
-        }
-        b0 /= a0;
-        b1 /= a0;
-        b2 /= a0;
-        a1 = -2 * c / a0;
-        a2 = (1 - alpha) / a0;
-    }
-    double Process(double x) {
-        const double y = b0 * x + z1;
-        z1 = b1 * x - a1 * y + z2;
-        z2 = b2 * x - a2 * y;
-        return y;
-    }
-};
-
-// A tone added to the sound and to what goes to the room. A wave with its
-// phase kept, its pitch gliding as the preview's did, an envelope that rises
-// in `attack` s then falls to a thousandth in `dur` s.
-void PetAddTone(const PetTone& tone,
-                std::vector<float>* dry,
-                std::vector<float>* send) {
-    const size_t start = (size_t)std::lround(tone.at * kPetSoundRate);
-    const size_t count = (size_t)(tone.dur * kPetSoundRate);
-    const double hold = 0.8 * tone.dur;
-    const double glide =
-        tone.glide > 0 ? std::log((double)tone.glide / tone.freq) : 0;
-    const double fall = std::log(0.0001 / tone.vol);
-    PetBiquad filter;
-    if (tone.lp > 0) {
-        filter.Set(PetBiquad::LowPass, tone.lp, 1.1);
-    }
-    double phase = 0;
-    for (size_t i = 0; i < count && start + i < dry->size(); i++) {
-        const double time = (double)i / kPetSoundRate;
-        double freq = tone.freq;
-        if (tone.glide > 0) {
-            freq = time < hold ? tone.freq * std::exp(glide * time / hold)
-                               : tone.glide;
-        }
-        if (tone.vib > 0) {
-            freq += tone.freq * 0.03 * std::sin(2 * kPi * tone.vib * time);
-        }
-        phase += 2 * kPi * freq / kPetSoundRate;
-        double wave;
-        if (tone.wave == PetOsc::Sine) {
-            wave = std::sin(phase);
-        } else {
-            const double turns = phase / (2 * kPi);
-            const double p = turns - std::floor(turns);
-            if (tone.wave == PetOsc::Triangle) {
-                wave = p < 0.25 ? 4 * p : p < 0.75 ? 2 - 4 * p : 4 * p - 4;
-            } else {
-                // A rising saw, its jump smoothed (PolyBLEP) so it doesn't
-                // alias.
-                const double step = freq / kPetSoundRate;
-                wave = 2 * p - 1;
-                if (p < step) {
-                    const double x = p / step;
-                    wave -= x + x - x * x - 1;
-                } else if (p > 1 - step) {
-                    const double x = (p - 1) / step;
-                    wave -= x * x + x + x + 1;
-                }
-            }
-        }
-        const double level =
-            time < tone.attack
-                ? tone.vol * time / tone.attack
-                : tone.vol *
-                      std::exp(fall * (time - tone.attack) /
-                               (tone.dur - tone.attack));
-        double out = wave * level;
-        if (tone.lp > 0) {
-            out = filter.Process(out);
-        }
-        (*dry)[start + i] += (float)out;
-        (*send)[start + i] += (float)(out * kPetSendTone);
-    }
-}
-
-// White noise, the same every time for a sound (a small generator, seeded
-// by the sound).
-float PetNoiseNext(uint32_t* state) {
-    *state ^= *state << 13;
-    *state ^= *state >> 17;
-    *state ^= *state << 5;
-    return (float)*state / 2147483648.0f - 1.0f;
-}
-
-void PetAddNoise(const PetNoise& noise,
-                 uint32_t* seed,
-                 std::vector<float>* dry,
-                 std::vector<float>* send) {
-    const size_t start = (size_t)std::lround(noise.at * kPetSoundRate);
-    const size_t count = (size_t)(noise.dur * kPetSoundRate);
-    const double attack = std::min(0.02, (double)noise.dur / 4);
-    const double fall = std::log(0.0001 / noise.vol);
-    const double sweep =
-        noise.sweep > 0 ? std::log((double)noise.sweep / noise.freq) : 0;
-    PetBiquad filter;
-    for (size_t i = 0; i < count && start + i < dry->size(); i++) {
-        const double time = (double)i / kPetSoundRate;
-        if (i % 16 == 0) {
-            filter.Set(noise.high ? PetBiquad::HighPass : PetBiquad::BandPass,
-                       noise.freq * std::exp(sweep * (double)i / (double)count),
-                       noise.high ? 1.1 : noise.q);
-        }
-        const double level = time < attack
-                                 ? noise.vol * time / attack
-                                 : noise.vol * std::exp(fall * (time - attack) /
-                                                        (noise.dur - attack));
-        const float out =
-            (float)(filter.Process(PetNoiseNext(seed)) * level);
-        (*dry)[start + i] += out;
-        (*send)[start + i] += out * kPetSendNoise;
-    }
-}
-
-// The room: four all-pass filters to spread what goes in, then eight delay
-// lines of different lengths, mixed by a Hadamard matrix and damped, so what
-// is heard is a smooth, soft tail and not an echo.
-void PetRoomProcess(const std::vector<float>& input,
-                    std::vector<float>* wet) {
-    static constexpr int kSpread[4] = {113, 163, 211, 263};
-    static constexpr int kLines[8] = {1031, 1327, 1523, 1871,
-                                      2063, 2399, 2707, 3011};
-    std::array<std::vector<float>, 4> spread;
-    std::array<size_t, 4> spreadAt{};
-    std::array<std::vector<float>, 8> lines;
-    std::array<size_t, 8> lineAt{};
-    std::array<float, 8> lineGain;
-    std::array<float, 8> damped{};
-    for (int i = 0; i < 4; i++) {
-        spread[i].assign(kSpread[i], 0.0f);
-    }
-    for (int i = 0; i < 8; i++) {
-        lines[i].assign(kLines[i], 0.0f);
-        lineGain[i] = (float)std::pow(
-            10.0, -3.0 * kLines[i] / (kPetRoomSeconds * kPetSoundRate));
-    }
-    wet->assign(input.size(), 0.0f);
-    for (size_t n = 0; n < input.size(); n++) {
-        float x = input[n];
-        for (int i = 0; i < 4; i++) {
-            float& slot = spread[i][spreadAt[i]];
-            const float w = x - 0.55f * slot;
-            x = 0.55f * w + slot;
-            slot = w;
-            spreadAt[i] = (spreadAt[i] + 1) % spread[i].size();
-        }
-        std::array<float, 8> z;
-        float heard = 0;
-        for (int i = 0; i < 8; i++) {
-            const float y = lines[i][lineAt[i]];
-            heard += i % 2 ? -y : y;
-            damped[i] += kPetRoomDamp * (y - damped[i]);
-            z[i] = lineGain[i] * damped[i];
-        }
-        (*wet)[n] = heard * kPetRoomGain;
-        // The Hadamard matrix, in three passes of sums and differences.
-        for (int stride = 1; stride < 8; stride *= 2) {
-            for (int i = 0; i < 8; i++) {
-                if (i & stride) {
-                    continue;
-                }
-                const float a = z[i];
-                const float b = z[i + stride];
-                z[i] = a + b;
-                z[i + stride] = a - b;
-            }
-        }
-        for (int i = 0; i < 8; i++) {
-            lines[i][lineAt[i]] = z[i] * 0.35355339f + x * 0.5f;
-            lineAt[i] = (lineAt[i] + 1) % lines[i].size();
-        }
-    }
-}
-
-// A sound's samples: its tones and noise, the room, the end cut where it is
-// silent and faded, and the level set (the same for every sound, except one
-// that would pass kPetSoundPeak).
-PetPcm PetRenderSound(int sound) {
-    double end = 0;
-    for (const PetTone& tone : kPetTones) {
-        if (tone.sound == sound) {
-            end = std::max(end, (double)tone.at + tone.dur);
-        }
-    }
-    for (const PetNoise& noise : kPetNoises) {
-        if (noise.sound == sound) {
-            end = std::max(end, (double)noise.at + noise.dur);
-        }
-    }
-    const size_t total = (size_t)((end + kPetSoundTail) * kPetSoundRate);
-    std::vector<float> dry(total, 0.0f);
-    std::vector<float> send(total, 0.0f);
-    uint32_t seed = (0x9E3779B9u ^ ((uint32_t)sound * 2654435761u)) | 1u;
-    for (const PetTone& tone : kPetTones) {
-        if (tone.sound != sound) {
-            continue;
-        }
-        PetAddTone(tone, &dry, &send);
-        if (tone.bell > 0) {
-            // The bell: a higher partial that dies in half the time.
-            PetTone partial{tone.sound, PetOsc::Sine, tone.freq * 2.76f,
-                            tone.at,    tone.dur * 0.5f, tone.vol * tone.bell,
-                            tone.attack, 0, 0, 0, 0};
-            PetAddTone(partial, &dry, &send);
-        }
-    }
-    for (const PetNoise& noise : kPetNoises) {
-        if (noise.sound == sound) {
-            PetAddNoise(noise, &seed, &dry, &send);
-        }
-    }
-    std::vector<float> wet;
-    PetRoomProcess(send, &wet);
-    size_t length = 1;
-    float peak = 0;
-    for (size_t i = 0; i < total; i++) {
-        dry[i] += kPetRoomWet * wet[i];
-        const float size = std::fabs(dry[i]);
-        peak = std::max(peak, size);
-        if (size > kPetSoundTrim) {
-            length = i + 1;
-        }
-    }
-    const float scale =
-        peak > 0 ? std::min(kPetSoundBoost, kPetSoundPeak / peak) : 1.0f;
-    const size_t fade = std::min(length, (size_t)(0.03 * kPetSoundRate));
-    PetPcm pcm(length);
-    for (size_t i = 0; i < length; i++) {
-        float value = dry[i] * scale;
-        if (i + fade >= length) {
-            value *= (float)(length - i) / (float)fade;
-        }
-        pcm[i] = (int16_t)std::lround(std::clamp(value, -1.0f, 1.0f) * 32767);
-    }
-    return pcm;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Files: a WAV read here (any rate, mono to eight channels, 8, 16, 24 or 32
-// bits, or 32 or 64 bit floating point), anything else by Media Foundation
-// (mp3, m4a, wma, flac...), whose functions are looked up so Windows without
-// it (the N editions) just plays the island's sound.
-
-uint32_t PetLe32(const BYTE* p) {
-    return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 |
-           (uint32_t)p[3] << 24;
-}
-uint16_t PetLe16(const BYTE* p) {
-    return (uint16_t)(p[0] | p[1] << 8);
-}
-
-// Samples at another rate and in more channels made mono at kPetSoundRate
-// (read with linear interpolation through `sample(frame, channel)`), cut to
-// kPetSoundSecondsMost with a short fade.
-template <typename Sample>
-PetPcm PetMonoPcm(size_t count, int channels, double rate, Sample sample) {
-    const double ratio = rate / kPetSoundRate;
-    const size_t whole = (size_t)((double)count / ratio);
-    const size_t most = (size_t)kPetSoundSecondsMost * kPetSoundRate;
-    const size_t length = std::min(whole, most);
-    const size_t fade = std::min(length, (size_t)(0.05 * kPetSoundRate));
-    PetPcm pcm(length);
-    for (size_t i = 0; i < length; i++) {
-        const double at = (double)i * ratio;
-        const size_t a = std::min((size_t)at, count - 1);
-        const size_t b = std::min(a + 1, count - 1);
-        const float part = (float)(at - (double)a);
-        float mono = 0;
-        for (int c = 0; c < channels; c++) {
-            mono += sample(a, c) * (1 - part) + sample(b, c) * part;
-        }
-        mono /= (float)channels;
-        if (whole > most && i + fade >= length) {
-            mono *= (float)(length - i) / (float)fade;
-        }
-        pcm[i] = (int16_t)std::lround(std::clamp(mono, -1.0f, 1.0f) * 32767);
-    }
-    return pcm;
-}
-
-// A WAV file's samples (false: not a WAV this reads).
-bool PetDecodeWav(const BYTE* data, size_t size, PetPcm* out) {
-    if (size < 44 || memcmp(data, "RIFF", 4) != 0 ||
-        memcmp(data + 8, "WAVE", 4) != 0) {
-        return false;
-    }
-    int tag = 0, channels = 0, bits = 0;
-    uint32_t rate = 0;
-    const BYTE* samples = nullptr;
-    size_t bytes = 0;
-    bool format = false;
-    size_t at = 12;
-    while (at + 8 <= size) {
-        const uint64_t length = PetLe32(data + at + 4);
-        const size_t body = at + 8;
-        if (memcmp(data + at, "fmt ", 4) == 0 && length >= 16 &&
-            body + 16 <= size) {
-            tag = PetLe16(data + body);
-            channels = PetLe16(data + body + 2);
-            rate = PetLe32(data + body + 4);
-            bits = PetLe16(data + body + 14);
-            if (tag == 0xFFFE && length >= 26 && body + 26 <= size) {
-                tag = PetLe16(data + body + 24);
-            }
-            format = true;
-        } else if (memcmp(data + at, "data", 4) == 0) {
-            samples = data + body;
-            bytes = (size_t)std::min<uint64_t>(length, size - body);
-        }
-        at = (size_t)std::min<uint64_t>(body + length + (length & 1), size);
-    }
-    const bool integer = tag == 1 && (bits == 8 || bits == 16 || bits == 24 ||
-                                      bits == 32);
-    const bool real = tag == 3 && (bits == 32 || bits == 64);
-    if (!format || !samples || (!integer && !real) || channels < 1 ||
-        channels > 8 || rate < 1000 || rate > 192000) {
-        return false;
-    }
-    const size_t width = (size_t)bits / 8;
-    const size_t frames = bytes / (width * (size_t)channels);
-    if (frames < 2) {
-        return false;
-    }
-    const size_t stride = width * (size_t)channels;
-    auto sample = [&](size_t frame, int channel) -> float {
-        const BYTE* p = samples + frame * stride + (size_t)channel * width;
-        float value;
-        if (real) {
-            if (bits == 32) {
-                float f;
-                memcpy(&f, p, 4);
-                value = f;
-            } else {
-                double d;
-                memcpy(&d, p, 8);
-                value = (float)d;
-            }
-        } else if (bits == 8) {
-            value = ((int)p[0] - 128) / 128.0f;
-        } else if (bits == 16) {
-            value = (int16_t)PetLe16(p) / 32768.0f;
-        } else if (bits == 24) {
-            const int32_t v =
-                (int32_t)((uint32_t)p[0] << 8 | (uint32_t)p[1] << 16 |
-                          (uint32_t)p[2] << 24);
-            value = (float)(v / 2147483648.0);
-        } else {
-            value = (float)((int32_t)PetLe32(p) / 2147483648.0);
-        }
-        return std::isfinite(value) ? value : 0.0f;
-    };
-    *out = PetMonoPcm(frames, channels, (double)rate, sample);
-    return !out->empty();
-}
-
-// Media Foundation's ids and numbers (mfapi.h's, whose library is not linked).
-constexpr GUID kPetMfMajorType = {
-    0x48eba18e,
-    0xf8c9,
-    0x4687,
-    {0xbf, 0x11, 0x0a, 0x74, 0xc9, 0xf9, 0x6a, 0x8f}};
-constexpr GUID kPetMfSubtype = {
-    0xf7e34c9a,
-    0x42e8,
-    0x4714,
-    {0xb7, 0x4b, 0xcb, 0x29, 0xd7, 0x2c, 0x35, 0xe5}};
-constexpr GUID kPetMfAudio = {
-    0x73647561,
-    0x0000,
-    0x0010,
-    {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
-constexpr GUID kPetMfPcm = {
-    0x00000001,
-    0x0000,
-    0x0010,
-    {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
-constexpr GUID kPetMfChannels = {
-    0x37e48bf5,
-    0x645e,
-    0x4c5b,
-    {0x89, 0xde, 0xad, 0xa9, 0xe2, 0x9b, 0x69, 0x6a}};
-constexpr GUID kPetMfRate = {
-    0x5faeeae7,
-    0x0290,
-    0x4c31,
-    {0x9e, 0x8a, 0xc5, 0x34, 0xf6, 0x8d, 0x9d, 0xba}};
-constexpr GUID kPetMfBytesPerSecond = {
-    0x1aab75c8,
-    0xcfef,
-    0x451c,
-    {0xab, 0x95, 0xac, 0x03, 0x4b, 0x8e, 0x17, 0x31}};
-constexpr GUID kPetMfAlign = {
-    0x322de230,
-    0x9eeb,
-    0x43bd,
-    {0xab, 0x7a, 0xff, 0x41, 0x22, 0x51, 0x54, 0x1d}};
-constexpr GUID kPetMfBits = {
-    0xf2deb57f,
-    0x40fa,
-    0x4764,
-    {0xaa, 0x33, 0xed, 0x4f, 0x2d, 0x1f, 0xf6, 0x69}};
-// MF_VERSION and MFSTARTUP_NOSOCKET; the reader's first audio stream and
-// "all streams"; MF_SOURCE_READERF_ERROR and _ENDOFSTREAM.
-constexpr ULONG kPetMfVersion = 0x00020070;
-constexpr DWORD kPetMfStartup = 1;
-constexpr DWORD kPetMfAudioStream = 0xFFFFFFFD;
-constexpr DWORD kPetMfAllStreams = 0xFFFFFFFE;
-constexpr DWORD kPetMfError = 1;
-constexpr DWORD kPetMfEnd = 2;
-
-// The decoded audio of a source reader, as 16 bit PCM at kPetSoundRate asked
-// for in one channel (or two, mixed here).
-bool PetReadMedia(IMFSourceReader* source,
-                  HRESULT(WINAPI* createType)(IMFMediaType**),
-                  PetPcm* out) {
-    source->SetStreamSelection(kPetMfAllStreams, FALSE);
-    source->SetStreamSelection(kPetMfAudioStream, TRUE);
-    int channels = 0;
-    for (int wanted : {1, 2}) {
-        winrt::com_ptr<IMFMediaType> type;
-        if (FAILED(createType(type.put()))) {
-            return false;
-        }
-        type->SetGUID(kPetMfMajorType, kPetMfAudio);
-        type->SetGUID(kPetMfSubtype, kPetMfPcm);
-        type->SetUINT32(kPetMfChannels, (UINT32)wanted);
-        type->SetUINT32(kPetMfRate, kPetSoundRate);
-        type->SetUINT32(kPetMfBits, 16);
-        type->SetUINT32(kPetMfAlign, (UINT32)wanted * 2);
-        type->SetUINT32(kPetMfBytesPerSecond,
-                        (UINT32)(kPetSoundRate * wanted * 2));
-        if (SUCCEEDED(
-                source->SetCurrentMediaType(kPetMfAudioStream, nullptr,
-                                            type.get()))) {
-            channels = wanted;
-            break;
-        }
-    }
-    if (!channels) {
-        return false;
-    }
-    const size_t most =
-        (size_t)kPetSoundSecondsMost * kPetSoundRate * (size_t)channels;
-    std::vector<float> frames;
-    for (int reads = 0; reads < 20000 && frames.size() < most; reads++) {
-        DWORD flags = 0;
-        winrt::com_ptr<IMFSample> sample;
-        if (FAILED(source->ReadSample(kPetMfAudioStream, 0, nullptr, &flags,
-                                      nullptr, sample.put()))) {
-            break;
-        }
-        winrt::com_ptr<IMFMediaBuffer> buffer;
-        BYTE* data = nullptr;
-        DWORD length = 0;
-        if (sample && SUCCEEDED(sample->ConvertToContiguousBuffer(
-                          buffer.put())) &&
-            SUCCEEDED(buffer->Lock(&data, nullptr, &length))) {
-            const int16_t* pcm = (const int16_t*)data;
-            for (DWORD i = 0; i < length / 2; i++) {
-                frames.push_back(pcm[i] / 32768.0f);
-            }
-            buffer->Unlock();
-        }
-        if (flags & (kPetMfError | kPetMfEnd)) {
-            break;
-        }
-    }
-    frames.resize(frames.size() / (size_t)channels * (size_t)channels);
-    if (frames.size() < (size_t)channels * 2) {
-        return false;
-    }
-    auto sample = [&](size_t frame, int channel) {
-        return frames[frame * (size_t)channels + (size_t)channel];
-    };
-    *out = PetMonoPcm(frames.size() / (size_t)channels, channels,
-                      kPetSoundRate, sample);
-    return true;
-}
-
-// Media Foundation, loaded the first time a file needs it (on the loader
-// thread) and let go with the island's sounds (see StopPetMedia).
-struct PetMedia {
-    using Shutdown_t = HRESULT(WINAPI*)();
-    using CreateType_t = HRESULT(WINAPI*)(IMFMediaType**);
-    using CreateReader_t = HRESULT(WINAPI*)(LPCWSTR, IMFAttributes*,
-                                            IMFSourceReader**);
-    HMODULE platform = nullptr;
-    HMODULE reader = nullptr;
-    Shutdown_t shutdown = nullptr;
-    CreateType_t createType = nullptr;
-    CreateReader_t createReader = nullptr;
-    bool tried = false;
-    bool started = false;
-};
-PetMedia g_petMedia;
-
-bool PetMediaReady() {
-    PetMedia& media = g_petMedia;
-    if (media.tried) {
-        return media.started;
-    }
-    media.tried = true;
-    using Startup_t = HRESULT(WINAPI*)(ULONG, DWORD);
-    media.platform =
-        LoadLibraryEx(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    media.reader = LoadLibraryEx(L"mfreadwrite.dll", nullptr,
-                                 LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!media.platform || !media.reader) {
-        return false;
-    }
-    auto startup = (Startup_t)GetProcAddress(media.platform, "MFStartup");
-    media.shutdown =
-        (PetMedia::Shutdown_t)GetProcAddress(media.platform, "MFShutdown");
-    media.createType = (PetMedia::CreateType_t)GetProcAddress(
-        media.platform, "MFCreateMediaType");
-    media.createReader = (PetMedia::CreateReader_t)GetProcAddress(
-        media.reader, "MFCreateSourceReaderFromURL");
-    media.started = startup && media.shutdown && media.createType &&
-                    media.createReader &&
-                    SUCCEEDED(startup(kPetMfVersion, kPetMfStartup));
-    return media.started;
-}
-
-// (With the loader thread ended.)
-void StopPetMedia() {
-    PetMedia& media = g_petMedia;
-    if (media.started) {
-        media.shutdown();
-    }
-    if (media.reader) {
-        FreeLibrary(media.reader);
-    }
-    if (media.platform) {
-        FreeLibrary(media.platform);
-    }
-    media = PetMedia();
-}
-
-bool PetDecodeMedia(const std::wstring& path, PetPcm* out) {
-    if (!PetMediaReady()) {
-        return false;
-    }
-    winrt::com_ptr<IMFSourceReader> source;
-    return SUCCEEDED(g_petMedia.createReader(path.c_str(), nullptr,
-                                             source.put())) &&
-           PetReadMedia(source.get(), g_petMedia.createType, out);
-}
-
-// The kinds the file dialog offers (also a path from a profile or a backup:
-// no playlist that would make Media Foundation open addresses).
-bool PetSoundFileKindOk(const std::wstring& path) {
-    const size_t dot = path.rfind(L'.');
-    if (dot == std::wstring::npos ||
-        path.find(L'\\', dot) != std::wstring::npos) {
-        return false;
-    }
-    const std::wstring kind = path.substr(dot);
-    for (const wchar_t* ok :
-         {L".wav", L".mp3", L".m4a", L".aac", L".wma", L".flac"}) {
-        if (_wcsicmp(kind.c_str(), ok) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// A file's sound (on the loader thread): a WAV here (told by its header),
-// else Media Foundation. Empty when it can't be read. Only a file on this
-// computer's drives, of a kind the dialog offers, up to kPetSoundFileMost.
-PetPcm PetLoadSoundFile(const std::wstring& path) {
-    PetPcm pcm;
-    if (!IsLocalDrivePath(path) || !PetSoundFileKindOk(path)) {
-        return pcm;
-    }
-    const HANDLE file = CreateFile(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
-                                   nullptr, OPEN_EXISTING, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE) {
-        return pcm;
-    }
-    LARGE_INTEGER size{};
-    BYTE head[12] = {};
-    DWORD read = 0;
-    const bool sized = GetFileSizeEx(file, &size) && size.QuadPart > 0 &&
-                       (unsigned long long)size.QuadPart <= kPetSoundFileMost;
-    const bool wav = sized &&
-                     ReadFile(file, head, sizeof(head), &read, nullptr) &&
-                     read == sizeof(head) && memcmp(head, "RIFF", 4) == 0 &&
-                     memcmp(head + 8, "WAVE", 4) == 0;
-    std::vector<BYTE> bytes;
-    if (wav) {
-        bytes.resize((size_t)size.QuadPart);
-        memcpy(bytes.data(), head, sizeof(head));
-        const DWORD rest = (DWORD)(bytes.size() - sizeof(head));
-        if (!ReadFile(file, bytes.data() + sizeof(head), rest, &read,
-                      nullptr) ||
-            read != rest) {
-            bytes.clear();
-        }
-    }
-    CloseHandle(file);
-    if (!sized) {
-        return pcm;
-    }
-    if (!bytes.empty() && PetDecodeWav(bytes.data(), bytes.size(), &pcm)) {
-        return pcm;
-    }
-    pcm.clear();
-    if (!PetDecodeMedia(path, &pcm)) {
-        pcm.clear();
-    }
-    return pcm;
-}
-
-// A pack's file for an event (see kPetSoundPacks).
-std::wstring PetSoundPackFolder(int pack) {
-    WCHAR storage[MAX_PATH];
-    if (pack < 0 || pack >= kPetSoundPackCount ||
-        !Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) {
-        return {};
-    }
-    return std::wstring(storage) + L"\\sound-packs\\" +
-           kPetSoundPacks[pack].folder;
-}
-
-std::wstring PetSoundPackFile(int pack, int sound) {
-    const std::wstring folder = PetSoundPackFolder(pack);
-    return folder.empty()
-               ? folder
-               : folder + L"\\" + kPetSoundInfo[sound].key + L".wav";
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Playing: the requests, the cache, the mixer and the threads.
-
-constexpr int kPetSoundBlock = 882;
-constexpr int kPetSoundBuffers = 3;
-constexpr int kPetSoundVoices = 8;
-constexpr DWORD kPetSoundIdleMs = 30000;
-constexpr DWORD kPetSoundRetryMs = 10000;
-constexpr ULONGLONG kPetSoundStallMs = 3000;
-constexpr DWORD kPetSoundAgainMs = 120;
-constexpr size_t kPetSoundCacheMost = 1024 * 1024;
-constexpr float kPetSoundCut = 0.01f * kPetSoundRate;
-
-// A sound to play: the event, where its samples come from, how loud and how
-// fast (the catch varies its pitch), and whether its file is read again.
-struct PetSoundRequest {
-    int sound = 0;
-    int source = kPetSourceNative;
-    std::wstring path;
-    float gain = 1;
-    float rate = 1;
-    bool fresh = false;
-};
-
-// A sound playing: its samples, where it is in them, and its fade-out when a
-// new one of the same event cuts it short.
-struct PetVoice {
-    PetPcmPtr pcm;
-    double pos = 0;
-    double step = 1;
-    float gain = 1;
-    int sound = 0;
-    bool cutting = false;
-    float fade = 1;
-};
-
-struct PetSoundCached {
-    int sound;
-    int source;
-    std::wstring path;
-    PetPcmPtr pcm;
-    unsigned long long used;
-};
-
-struct PetAudio {
-    SRWLOCK lock = SRWLOCK_INIT;
-    // Handed to the audio thread: sounds to start, voices the loader made.
-    std::vector<PetSoundRequest> requests;
-    std::vector<PetVoice> ready;
-    // Handed to the loader thread.
-    std::vector<PetSoundRequest> loads;
-    std::vector<PetSoundCached> cache;
-    // Sources that couldn't be read: the island's own plays instead, and
-    // they aren't read again until asked fresh (see PetCacheForget).
-    std::vector<PetSoundRequest> unreadable;
-    size_t cacheBytes = 0;
-    unsigned long long uses = 0;
-    HANDLE kick = nullptr;
-    HANDLE audioThread = nullptr;
-    HANDLE loaderThread = nullptr;
-    bool audioAlive = false;
-    bool loaderAlive = false;
-    bool stop = false;
-    // A thread StopPetAudio didn't wait for (stuck): the last one to end
-    // lets new sounds play again (see PetAudioLateEndLocked).
-    bool abandoned = false;
-    ULONGLONG failedAt = 0;
-};
-PetAudio g_petAudio;
-
-// (With the lock held.) Everything the audio kept let go, and `stop` off.
-void PetAudioForgetLocked() {
-    g_petAudio.requests.clear();
-    g_petAudio.ready.clear();
-    g_petAudio.loads.clear();
-    g_petAudio.cache.clear();
-    g_petAudio.unreadable.clear();
-    g_petAudio.cacheBytes = 0;
-    g_petAudio.failedAt = 0;
-    g_petAudio.stop = false;
-}
-
-// (With the lock held, as a thread ends.) The last of the threads that
-// StopPetAudio left running ending: what they kept let go, and `stop` off,
-// so her sounds play again without Windhawk restarting.
-void PetAudioLateEndLocked() {
-    if (!g_petAudio.abandoned || g_petAudio.audioAlive ||
-        g_petAudio.loaderAlive) {
-        return;
-    }
-    PetAudioForgetLocked();
-    g_petAudio.abandoned = false;
-}
-// When each event was last queued (the same one twice in 120 ms is one:
-// two islands, or a game's burst).
-std::atomic<ULONGLONG> g_petSoundAt[kPetSounds];
-
-// The island's choices for her sounds as last seen by the island's thread
-// (what other threads use): the master switch, the volume and the list.
-struct PetSoundSetup {
-    int volume = 60;
-    std::wstring text;
-    PetSoundList list;
-};
-PetSoundSetup g_petSoundSetup;
-SRWLOCK g_petSoundSetupLock = SRWLOCK_INIT;
-std::atomic<bool> g_petSoundsOn{false};
-
-// Her sounds as the current island chose them, kept for any thread to use.
-// (The volume and the list too while they're off: a sound's preview in the
-// settings plays with them.)
-void PetSoundRefresh() {
-    g_petSoundsOn = g_settings.islandPetSounds;
-    AcquireSRWLockExclusive(&g_petSoundSetupLock);
-    g_petSoundSetup.volume = g_settings.islandPetSoundVolume;
-    if (g_petSoundSetup.text != g_settings.islandPetSoundList) {
-        g_petSoundSetup.text = g_settings.islandPetSoundList;
-        g_petSoundSetup.list = DecodePetSoundList(g_petSoundSetup.text);
-    }
-    ReleaseSRWLockExclusive(&g_petSoundSetupLock);
-}
-
-// The list's choice for an event and the volume, as the island last chose
-// them (for any thread).
-void PetSoundChoiceOf(int index, PetSoundSlot* slot, int* volume) {
-    AcquireSRWLockShared(&g_petSoundSetupLock);
-    *slot = g_petSoundSetup.list[index];
-    *volume = g_petSoundSetup.volume;
-    ReleaseSRWLockShared(&g_petSoundSetupLock);
-}
-
-// Do not disturb and a full-screen app, looked at at most twice a second
-// (a game can ask for a sound every few frames).
-struct PetSoundHush {
-    bool fullScreen = false;
-    bool quiet = false;
-};
-PetSoundHush PetSoundHushNow() {
-    static std::atomic<ULONGLONG> checkedAt{0};
-    static std::atomic<bool> fullScreen{false};
-    static std::atomic<bool> quiet{false};
-    const ULONGLONG now = GetTickCount64();
-    if (now - checkedAt >= 500 || checkedAt == 0) {
-        const HWND front = GetForegroundWindow();
-        quiet = IsIslandQuiet();
-        fullScreen = IsFullscreenAppOn(
-            MonitorFromWindow(front, MONITOR_DEFAULTTOPRIMARY));
-        checkedAt = now;
-    }
-    return {fullScreen.load(), quiet.load()};
-}
-
-// The samples already made for a source (null: not yet).
-PetPcmPtr PetCacheFind(const PetSoundRequest& request) {
-    PetPcmPtr found;
-    AcquireSRWLockExclusive(&g_petAudio.lock);
-    for (auto& entry : g_petAudio.cache) {
-        if (entry.sound == request.sound && entry.source == request.source &&
-            entry.path == request.path) {
-            entry.used = ++g_petAudio.uses;
-            found = entry.pcm;
-        }
-    }
-    ReleaseSRWLockExclusive(&g_petAudio.lock);
-    return found;
-}
-
-// Kept (the least used go first once there is more than kPetSoundCacheMost,
-// the one just added never).
-void PetCacheAdd(const PetSoundRequest& request, const PetPcmPtr& pcm) {
-    AcquireSRWLockExclusive(&g_petAudio.lock);
-    auto& cache = g_petAudio.cache;
-    std::erase_if(cache, [&](const PetSoundCached& entry) {
-        const bool same = entry.sound == request.sound &&
-                          entry.source == request.source &&
-                          entry.path == request.path;
-        if (same) {
-            g_petAudio.cacheBytes -= entry.pcm->size() * sizeof(int16_t);
-        }
-        return same;
-    });
-    cache.push_back(
-        {request.sound, request.source, request.path, pcm, ++g_petAudio.uses});
-    g_petAudio.cacheBytes += pcm->size() * sizeof(int16_t);
-    while (g_petAudio.cacheBytes > kPetSoundCacheMost && cache.size() > 1) {
-        auto oldest = std::min_element(
-            cache.begin(), cache.end() - 1,
-            [](const PetSoundCached& a, const PetSoundCached& b) {
-                return a.used < b.used;
-            });
-        g_petAudio.cacheBytes -= oldest->pcm->size() * sizeof(int16_t);
-        cache.erase(oldest);
-    }
-    ReleaseSRWLockExclusive(&g_petAudio.lock);
-}
-
-// Everything kept for one source forgotten, and what couldn't be read
-// tried again (a file read again, a pack just downloaded: source -1 for all
-// the packs).
-void PetCacheForget(int source, int sound = -1) {
-    auto same = [&](int entrySource, int entrySound) {
-        return (source < 0 ? entrySource >= kPetSourcePack
-                           : entrySource == source) &&
-               (sound < 0 || entrySound == sound);
-    };
-    AcquireSRWLockExclusive(&g_petAudio.lock);
-    std::erase_if(g_petAudio.cache, [&](const PetSoundCached& entry) {
-        const bool gone = same(entry.source, entry.sound);
-        if (gone) {
-            g_petAudio.cacheBytes -= entry.pcm->size() * sizeof(int16_t);
-        }
-        return gone;
-    });
-    std::erase_if(g_petAudio.unreadable, [&](const PetSoundRequest& entry) {
-        return same(entry.source, entry.sound);
-    });
-    ReleaseSRWLockExclusive(&g_petAudio.lock);
-}
-
-// A source already found unreadable (see PetAudio::unreadable).
-bool PetSourceUnreadable(const PetSoundRequest& request) {
-    AcquireSRWLockShared(&g_petAudio.lock);
-    const bool found = std::any_of(
-        g_petAudio.unreadable.begin(), g_petAudio.unreadable.end(),
-        [&](const PetSoundRequest& entry) {
-            return entry.sound == request.sound &&
-                   entry.source == request.source && entry.path == request.path;
-        });
-    ReleaseSRWLockShared(&g_petAudio.lock);
-    return found;
-}
-
-// A voice for the samples, cutting the same event's one still playing.
-void PetStartVoice(const PetSoundRequest& request,
-                   const PetPcmPtr& pcm,
-                   std::vector<PetVoice>* voices) {
-    for (PetVoice& voice : *voices) {
-        if (voice.sound == request.sound) {
-            voice.cutting = true;
-        }
-    }
-    if (voices->size() >= (size_t)kPetSoundVoices) {
-        voices->erase(voices->begin());
-    }
-    PetVoice voice;
-    voice.pcm = pcm;
-    voice.step = request.rate;
-    voice.gain = request.gain;
-    voice.sound = request.sound;
-    voices->push_back(std::move(voice));
-}
-
-// The mix of the voices, a block: summed, softly limited, 16 bit. The ones
-// that reach their end are let go.
-float PetSoftLimit(float x) {
-    const float size = std::fabs(x);
-    if (size <= 0.8f) {
-        return x;
-    }
-    const float limited = 0.8f + 0.2f * std::tanh((size - 0.8f) / 0.2f);
-    return x < 0 ? -limited : limited;
-}
-
-void PetMixBlock(std::vector<PetVoice>* voices, int16_t* out) {
-    float mix[kPetSoundBlock] = {};
-    for (PetVoice& voice : *voices) {
-        const PetPcm& pcm = *voice.pcm;
-        const double last = (double)pcm.size() - 1;
-        for (int i = 0; i < kPetSoundBlock && voice.pos < last; i++) {
-            const size_t at = (size_t)voice.pos;
-            const float part = (float)(voice.pos - (double)at);
-            float sample = ((float)pcm[at] * (1 - part) +
-                            (float)pcm[at + 1] * part) *
-                           (1.0f / 32768.0f) * voice.gain;
-            if (voice.cutting) {
-                voice.fade -= 1.0f / kPetSoundCut;
-                if (voice.fade <= 0) {
-                    voice.pos = last;
-                    break;
-                }
-                sample *= voice.fade;
-            }
-            mix[i] += sample;
-            voice.pos += voice.step;
-        }
-    }
-    std::erase_if(*voices, [](const PetVoice& voice) {
-        return voice.pos >= (double)voice.pcm->size() - 1;
-    });
-    for (int i = 0; i < kPetSoundBlock; i++) {
-        out[i] = (int16_t)std::lrint(
-            std::clamp(PetSoftLimit(mix[i]), -1.0f, 1.0f) * 32767.0f);
-    }
-}
-
-// A sound's samples started as a voice, handed to the audio thread.
-void PetHandReady(const PetSoundRequest& request, const PetPcmPtr& pcm) {
-    std::vector<PetVoice> voice;
-    PetStartVoice(request, pcm, &voice);
-    AcquireSRWLockExclusive(&g_petAudio.lock);
-    g_petAudio.ready.push_back(std::move(voice[0]));
-    ReleaseSRWLockExclusive(&g_petAudio.lock);
-}
-
-// The loader thread: reads the files (and a pack's) the audio thread asked
-// for, one after the other, then ends. A sound that can't be read plays the
-// island's own instead.
-DWORD WINAPI PetLoaderThreadProc(LPVOID) {
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    for (;;) {
-        PetSoundRequest request;
-        AcquireSRWLockExclusive(&g_petAudio.lock);
-        if (g_petAudio.stop || g_petAudio.loads.empty()) {
-            g_petAudio.loaderAlive = false;
-            PetAudioLateEndLocked();
-            ReleaseSRWLockExclusive(&g_petAudio.lock);
-            break;
-        }
-        request = std::move(g_petAudio.loads.front());
-        g_petAudio.loads.erase(g_petAudio.loads.begin());
-        ReleaseSRWLockExclusive(&g_petAudio.lock);
-        // (Asked again while an earlier one was read: its samples, or the
-        // island's own when it couldn't be read; never read twice.)
-        if (const PetPcmPtr known = PetCacheFind(request)) {
-            PetHandReady(request, known);
-            SetEvent(g_petAudio.kick);
-            continue;
-        }
-        if (PetSourceUnreadable(request)) {
-            request.source = kPetSourceNative;
-            request.path.clear();
-            AcquireSRWLockExclusive(&g_petAudio.lock);
-            g_petAudio.requests.push_back(request);
-            ReleaseSRWLockExclusive(&g_petAudio.lock);
-            SetEvent(g_petAudio.kick);
-            continue;
-        }
-        const std::wstring path =
-            request.source == kPetSourceFile
-                ? request.path
-                : PetSoundPackFile(request.source - kPetSourcePack,
-                                   request.sound);
-        PetPcm pcm = path.empty() ? PetPcm() : PetLoadSoundFile(path);
-        AcquireSRWLockExclusive(&g_petAudio.lock);
-        if (pcm.empty()) {
-            IslandLog(L"Her sound %s: its file couldn't be read",
-                      kPetSoundInfo[request.sound].key);
-            g_petAudio.unreadable.push_back(request);
-            request.source = kPetSourceNative;
-            request.path.clear();
-            g_petAudio.requests.push_back(request);
-        }
-        ReleaseSRWLockExclusive(&g_petAudio.lock);
-        if (!pcm.empty()) {
-            const PetPcmPtr kept =
-                std::make_shared<const PetPcm>(std::move(pcm));
-            PetCacheAdd(request, kept);
-            PetHandReady(request, kept);
-        }
-        SetEvent(g_petAudio.kick);
-    }
-    if (SUCCEEDED(com)) {
-        CoUninitialize();
-    }
-    return 0;
-}
-
-// (With the lock held.) A thread of the audio started if it isn't running;
-// `queue` (what it would work on) is let go when it can't start. Made with
-// the lock held, so it is always the one StopPetAudio waits for.
-void StartPetThread(HANDLE& thread,
-                    bool& alive,
-                    LPTHREAD_START_ROUTINE proc,
-                    std::vector<PetSoundRequest>& queue) {
-    if (alive) {
-        return;
-    }
-    if (thread) {
-        CloseHandle(thread);
-    }
-    thread = CreateThread(nullptr, 0, proc, nullptr, 0, nullptr);
-    alive = thread != nullptr;
-    if (!alive) {
-        queue.clear();
-    }
-}
-
-// A request for the audio thread's hands: the cached samples, the island's
-// own made now, or a job for the loader.
-void PetResolveRequest(const PetSoundRequest& request,
-                       std::vector<PetVoice>* voices) {
-    if (request.fresh && request.source != kPetSourceNative) {
-        PetCacheForget(request.source, request.sound);
-    }
-    if (request.source != kPetSourceNative && PetSourceUnreadable(request)) {
-        PetSoundRequest own = request;
-        own.source = kPetSourceNative;
-        own.path.clear();
-        PetResolveRequest(own, voices);
-        return;
-    }
-    PetPcmPtr pcm = PetCacheFind(request);
-    if (!pcm && request.source == kPetSourceNative) {
-        pcm = std::make_shared<const PetPcm>(PetRenderSound(request.sound));
-        PetCacheAdd(request, pcm);
-    }
-    if (pcm) {
-        PetStartVoice(request, pcm, voices);
-        return;
-    }
-    // (The thread is made with the lock held, so it is always the one
-    // StopPetAudio waits for.)
-    AcquireSRWLockExclusive(&g_petAudio.lock);
-    g_petAudio.loads.push_back(request);
-    StartPetThread(g_petAudio.loaderThread, g_petAudio.loaderAlive,
-                   PetLoaderThreadProc, g_petAudio.loads);
-    ReleaseSRWLockExclusive(&g_petAudio.lock);
-}
-
-// One stretch of the audio thread: opens the stream when there is something
-// to play, mixes a block each time one is free, and when nothing is left
-// rests; after kPetSoundIdleMs (or at the end of the island) it closes the
-// stream. False when it couldn't get a stream.
-bool PetAudioSession() {
-    HANDLE done = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-    if (!done) {
-        return false;
-    }
-    bool opened = true;
-    HWAVEOUT out = nullptr;
-    WAVEHDR headers[kPetSoundBuffers] = {};
-    std::vector<int16_t> blocks[kPetSoundBuffers];
-    std::vector<PetVoice> voices;
-    ULONGLONG freeAt = GetTickCount64();
-    for (int i = 0; i < kPetSoundBuffers; i++) {
-        blocks[i].assign(kPetSoundBlock, 0);
-        headers[i].lpData = (LPSTR)blocks[i].data();
-        headers[i].dwBufferLength = kPetSoundBlock * sizeof(int16_t);
-    }
-    for (;;) {
-        std::vector<PetSoundRequest> requests;
-        std::vector<PetVoice> ready;
-        AcquireSRWLockExclusive(&g_petAudio.lock);
-        requests.swap(g_petAudio.requests);
-        ready.swap(g_petAudio.ready);
-        const bool stop = g_petAudio.stop;
-        ReleaseSRWLockExclusive(&g_petAudio.lock);
-        if (stop) {
-            break;
-        }
-        for (const PetSoundRequest& request : requests) {
-            PetResolveRequest(request, &voices);
-        }
-        for (PetVoice& voice : ready) {
-            for (PetVoice& playing : voices) {
-                if (playing.sound == voice.sound) {
-                    playing.cutting = true;
-                }
-            }
-            voices.push_back(std::move(voice));
-        }
-        if (!voices.empty() && !out) {
-            WAVEFORMATEX format{};
-            format.wFormatTag = WAVE_FORMAT_PCM;
-            format.nChannels = 1;
-            format.nSamplesPerSec = kPetSoundRate;
-            format.wBitsPerSample = 16;
-            format.nBlockAlign = 2;
-            format.nAvgBytesPerSec = kPetSoundRate * 2;
-            if (waveOutOpen(&out, WAVE_MAPPER, &format, (DWORD_PTR)done, 0,
-                            CALLBACK_EVENT) != MMSYSERR_NOERROR) {
-                // (No sound device now: not tried again for a while.)
-                out = nullptr;
-                AcquireSRWLockExclusive(&g_petAudio.lock);
-                g_petAudio.failedAt = GetTickCount64();
-                ReleaseSRWLockExclusive(&g_petAudio.lock);
-                opened = false;
-                break;
-            }
-            for (WAVEHDR& header : headers) {
-                waveOutPrepareHeader(out, &header, sizeof(header));
-            }
-        }
-        bool playing = false;
-        bool refused = false;
-        const ULONGLONG now = GetTickCount64();
-        for (WAVEHDR& header : headers) {
-            if (header.dwFlags & WHDR_INQUEUE) {
-                playing = true;
-                continue;
-            }
-            freeAt = now;
-            if (out && !voices.empty()) {
-                PetMixBlock(&voices, (int16_t*)header.lpData);
-                if (waveOutWrite(out, &header, sizeof(header)) !=
-                    MMSYSERR_NOERROR) {
-                    refused = true;
-                    break;
-                }
-                playing = true;
-            }
-        }
-        // (The device went away under the open stream, like an unplugged
-        // headset: closed below, and not tried again for a while, as when
-        // it can't open.)
-        if (refused) {
-            AcquireSRWLockExclusive(&g_petAudio.lock);
-            g_petAudio.failedAt = GetTickCount64();
-            ReleaseSRWLockExclusive(&g_petAudio.lock);
-            opened = false;
-            break;
-        }
-        // (A device that stopped taking blocks, unplugged or changed: the
-        // stream is told to give them back, so the thread can go on, or rest.)
-        if (out && playing && now - freeAt > kPetSoundStallMs) {
-            waveOutReset(out);
-            freeAt = now;
-        }
-        const HANDLE waits[2] = {done, g_petAudio.kick};
-        if (playing || !voices.empty()) {
-            WaitForMultipleObjects(2, waits, FALSE, 100);
-            continue;
-        }
-        if (WaitForMultipleObjects(2, waits, FALSE, kPetSoundIdleMs) !=
-            WAIT_TIMEOUT) {
-            continue;
-        }
-        AcquireSRWLockShared(&g_petAudio.lock);
-        const bool busy = !g_petAudio.requests.empty() ||
-                          !g_petAudio.ready.empty() || g_petAudio.stop;
-        ReleaseSRWLockShared(&g_petAudio.lock);
-        if (!busy) {
-            break;
-        }
-    }
-    if (out) {
-        waveOutReset(out);
-        for (WAVEHDR& header : headers) {
-            waveOutUnprepareHeader(out, &header, sizeof(header));
-        }
-        waveOutClose(out);
-    }
-    CloseHandle(done);
-    return opened;
-}
-
-// The audio thread: stretches of PetAudioSession, one more when a sound came
-// while the last was closing; then it forgets the samples (nothing is kept
-// while she is quiet) and ends, so the next sound starts a new one.
-DWORD WINAPI PetAudioThreadProc(LPVOID) {
-    for (;;) {
-        const bool opened = PetAudioSession();
-        AcquireSRWLockExclusive(&g_petAudio.lock);
-        if (opened && !g_petAudio.stop &&
-            (!g_petAudio.requests.empty() || !g_petAudio.ready.empty())) {
-            ReleaseSRWLockExclusive(&g_petAudio.lock);
-            continue;
-        }
-        g_petAudio.audioAlive = false;
-        g_petAudio.cache.clear();
-        g_petAudio.cacheBytes = 0;
-        g_petAudio.requests.clear();
-        g_petAudio.ready.clear();
-        PetAudioLateEndLocked();
-        ReleaseSRWLockExclusive(&g_petAudio.lock);
-        return 0;
-    }
-}
-
-// A request handed to the audio thread (started if it isn't running, with
-// the lock held, so it is always the one StopPetAudio waits for).
-void PetQueueSound(const PetSoundRequest& request, bool again) {
-    const ULONGLONG now = GetTickCount64();
-    if (!again && now - g_petSoundAt[request.sound] < kPetSoundAgainMs) {
-        return;
-    }
-    g_petSoundAt[request.sound] = now;
-    AcquireSRWLockExclusive(&g_petAudio.lock);
-    if (!g_petAudio.kick) {
-        g_petAudio.kick = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-    }
-    const bool asked = g_petAudio.kick && !g_petAudio.stop &&
-                       !(g_petAudio.failedAt &&
-                         now - g_petAudio.failedAt < kPetSoundRetryMs);
-    if (asked) {
-        g_petAudio.requests.push_back(request);
-        StartPetThread(g_petAudio.audioThread, g_petAudio.audioAlive,
-                       PetAudioThreadProc, g_petAudio.requests);
-    }
-    const HANDLE kick = g_petAudio.kick;
-    ReleaseSRWLockExclusive(&g_petAudio.lock);
-    if (asked && kick) {
-        SetEvent(kick);
-    }
-}
-
-// What the request for an event is under the list's choice for it.
-PetSoundRequest PetRequestFor(int sound, const PetSoundSlot& slot, int volume) {
-    PetSoundRequest request;
-    request.sound = sound;
-    request.source = slot.source;
-    request.path = slot.path;
-    request.gain = PetSoundGain(volume);
-    // (The catch is a little higher or lower each time.)
-    if (sound == (int)PetSound::GameCatch &&
-        slot.source == kPetSourceNative) {
-        request.rate = 1.0f + 0.1f * (float)(GetTickCount() % 5);
-    }
-    return request;
-}
-
-PetSoundOutcome PetPlaySound(PetSound sound) {
-    const int index = (int)sound;
-    if (index < 0 || index >= kPetSounds) {
-        return PetSoundOutcome::None;
-    }
-    if (GetCurrentThreadId() == g_islandThreadId) {
-        PetSoundRefresh();
-    }
-    if (!g_petSoundsOn.load(std::memory_order_relaxed)) {
-        return PetSoundOutcome::Off;
-    }
-    PetSoundSlot slot;
-    int volume;
-    PetSoundChoiceOf(index, &slot, &volume);
-    if (!slot.on) {
-        return PetSoundOutcome::EventOff;
-    }
-    const PetSoundHush hush = PetSoundHushNow();
-    if (!PetSoundAllowed(true, slot.on, hush.fullScreen, hush.quiet)) {
-        return hush.fullScreen ? PetSoundOutcome::FullScreen
-                               : PetSoundOutcome::Quiet;
-    }
-    PetQueueSound(PetRequestFor(index, slot, volume), false);
-    return PetSoundOutcome::Played;
-}
-
-void PetPreviewSound(PetSound sound) {
-    const int index = (int)sound;
-    if (index < 0 || index >= kPetSounds) {
-        return;
-    }
-    PetSoundRefresh();
-    PetSoundSlot slot;
-    int volume;
-    PetSoundChoiceOf(index, &slot, &volume);
-    PetSoundRequest request = PetRequestFor(index, slot, volume);
-    request.fresh = true;
-    PetQueueSound(request, true);
-}
-
-// How long the island waits for each of the pet's sound threads to end
-// (see StopPetAudio).
-constexpr DWORD kPetAudioStopMs = 3000;
-
-// The island ending (and a new version): the threads stopped and waited
-// for, everything let go.
-void StopPetAudio() {
-    AcquireSRWLockExclusive(&g_petAudio.lock);
-    g_petAudio.stop = true;
-    const HANDLE kick = g_petAudio.kick;
-    ReleaseSRWLockExclusive(&g_petAudio.lock);
-    if (kick) {
-        SetEvent(kick);
-    }
-    bool running = false;
-    for (HANDLE* thread : {&g_petAudio.audioThread, &g_petAudio.loaderThread}) {
-        if (*thread) {
-            if (WaitForSingleObject(*thread, kPetAudioStopMs) !=
-                WAIT_OBJECT_0) {
-                running = true;
-                continue;
-            }
-            CloseHandle(*thread);
-            *thread = nullptr;
-        }
-    }
-    // (One stuck in a slow read or a driver: left to end by itself, with
-    // `stop` set, and with everything it uses; no sound plays meanwhile, and
-    // the last one to end lets them play again.)
-    if (running) {
-        IslandLog(L"A sound thread of the pet didn't end in time: left to end");
-        AcquireSRWLockExclusive(&g_petAudio.lock);
-        g_petAudio.abandoned = true;
-        PetAudioLateEndLocked();
-        ReleaseSRWLockExclusive(&g_petAudio.lock);
-        g_petSoundsOn = false;
-        return;
-    }
-    AcquireSRWLockExclusive(&g_petAudio.lock);
-    PetAudioForgetLocked();
-    g_petAudio.audioAlive = g_petAudio.loaderAlive = false;
-    ReleaseSRWLockExclusive(&g_petAudio.lock);
-    if (g_petAudio.kick) {
-        CloseHandle(g_petAudio.kick);
-        g_petAudio.kick = nullptr;
-    }
-    StopPetMedia();
-    g_petSoundsOn = false;
-}
-
-// Rings going out from it (beats, needs, notifications; `water` blue),
-// sparks flying out, hearts rising, puffs (steam when angry, smoke when
-// frustrated), the reactions' pictures beside her, and the color waves
-// going through the pill from her (islandPetGlow).
-struct PetRing {
-    double at;
-    double life;
-    float width;
-    bool need;
-    bool water;
-};
-struct PetSpark {
-    double at;
-    double life;
-    float angle;
-    float speed;
-};
-struct PetHeart {
-    double at;
-    double life;
-    float x;
-};
-struct PetPuff {
-    double at;
-    double life;
-    float x;
-    bool steam;
-};
-struct PetPropShown {
-    PetProp kind;
-    double at;
-    double life;
-};
-// A wave lasts this long; at most this many at once.
-constexpr double kPetWaveSeconds = 0.7;
-constexpr size_t kPetWavesMost = 5;
-struct PetWave {
-    double at;
-    float strength;
-};
-
-// One pet drawn: its springs, blink, acts, dance move, rings, sparks,
-// hearts, puffs, pictures and waves, the event and the feeling playing,
-// and the petting.
-// Asking to play (bored, see PetAnim::Plead): this long, two little hops
-// in it; after a minute of it, at most this often for all the islands (see
-// Island::StepPets).
-constexpr double kPetPleadSeconds = 1.6;
-constexpr double kPetPleadAfter = 60;
-constexpr double kPetPleadGap = 30 * 60;
-double g_petPleadAt = -kPetPleadGap;
-
-struct PetAnim {
-    PetLookParams look = kPetLooks[0];
-    PetLookParams target = kPetLooks[0];
-    // The eyes (and, slower, the body) toward where they look (-1 to 1).
-    float lookX = 0;
-    float lookY = 0;
-    float eyeX = 0;
-    float eyeY = 0;
-    float eyeVX = 0;
-    float eyeVY = 0;
-    float bodyX = 0;
-    float bodyY = 0;
-    float bodyVX = 0;
-    float bodyVY = 0;
-    // The next blink, the one going (-1 none) and how open it leaves them.
-    double blinkAt = 0;
-    double blinkStart = -1;
-    bool blinkTwice = false;
-    float blink = 1;
-    // The act going (a PetAct, kPetActNone none).
-    int act = kPetActNone;
-    double actAt = 0;
-    double actStart = 0;
-    // The dance: its move (-1 none), its size and turn, and the beat.
-    int move = -1;
-    float amp = 1;
-    int turn = 1;
-    long long beatIndex = 0;
-    double beatPhase = 0;
-    bool beatSeen = false;
-    PetBeat beat;
-    std::vector<PetRing> rings;
-    std::vector<PetSpark> sparks;
-    std::vector<PetHeart> hearts;
-    std::vector<PetPuff> puffs;
-    std::vector<PetPropShown> props;
-    std::vector<PetWave> waves;
-    // The event playing (a PetEvent, -1 none).
-    int event = -1;
-    double eventAt = 0;
-    double eventLife = 0;
-    // The feeling shown (a PetEmotion, -1 none), and one coming next (a
-    // smile after a notification's surprise); its sneeze done, its next
-    // puff.
-    int emotion = -1;
-    double emotionAt = 0;
-    double emotionLife = 0;
-    int nextEmotion = -1;
-    double nextEmotionAt = 0;
-    bool sneezed = false;
-    double puffAt = 0;
-    // A hungry pet's light flickering, a lonely one's tear, the petting.
-    float flick = 1;
-    double dipLeft = 0;
-    double tearAt = -10;
-    float stroke = 0;
-    double needRingAt = 0;
-    // Asking to play (see Plead): when it began.
-    double pleadAt = -10;
-    // A need's ring, hunger's flicker and the lonely tear only while it
-    // asks (its bubble shown; always in her panel): they would keep the
-    // island drawing for hours. Resting: a long sleep or Do not disturb,
-    // drawn still, without the z.
-    bool asking = true;
-    bool resting = false;
-    // Her color waves through the pill wanted (islandPetGlow, the pill's
-    // pet only), and a sound she makes by herself (a yawn, a sneeze) for
-    // the island to play (PetSound::Count none).
-    bool glowWaves = false;
-    PetSound voice = PetSound::Count;
-    // As last stepped.
-    PetMood mood = PetMood::Idle;
-    bool dance = false;
-    int level = 0;
-    uint32_t random = 0x9E3779B9;
-
-    void Step(double now,
-              double dt,
-              PetMood mood,
-              float lookX,
-              float lookY,
-              bool dance,
-              int personality,
-              int animationLevel);
-    void Trigger(double now, PetEvent event);
-    // A feeling over the mood for `life` seconds (0: its own, see
-    // kPetEmotionLife).
-    void Emote(double now, PetEmotion emotion, double life = 0);
-    void Prolong(double now, double atLeast);
-    bool EmotionOn(double now, PetEmotion emotion) const {
-        return this->emotion == (int)emotion && EmotionPlaying(now);
-    }
-    bool EmotionPlaying(double now) const {
-        return emotion >= 0 && now - emotionAt < emotionLife;
-    }
-    void React(double now, PetReaction reaction);
-    void Pet(double dt);
-    // Bored: two little hops and a pleading look.
-    void Plead(double now);
-    bool Moving(double now) const;
-    bool EventOn(double now) const {
-        return event >= 0 && now - eventAt < eventLife;
-    }
-    void Burst(double now, int count, double life, float spread);
-    // Something moved her: a color wave through the pill as strong as
-    // `amount` (from a blink, 0.12, to a notification, 1).
-    void Kick(double now, float amount);
-};
-
-// A damped spring (stiffness `k`, damping `d`): a little lag and a soft
-// overshoot, in small steps so a late frame doesn't throw it.
-void PetSpring(float& value, float& velocity, float target, float k, float d,
-               double dt) {
-    const int steps = std::clamp((int)std::ceil(dt * 120), 1, 30);
-    const float h = (float)(dt / steps);
-    for (int i = 0; i < steps; i++) {
-        velocity += (k * (target - value) - d * velocity) * h;
-        value += velocity * h;
-    }
-}
-
-void PetAnim::Step(double now,
-                   double dt,
-                   PetMood mood,
-                   float lookX,
-                   float lookY,
-                   bool dance,
-                   int personality,
-                   int animationLevel) {
-    dt = std::clamp(dt, 0.0, 0.25);
-    const bool still = animationLevel >= 2;
-    const bool full = animationLevel == 0;
-    this->mood = mood;
-    this->dance = dance;
-    level = animationLevel;
-    if (nextEmotion >= 0 && now >= nextEmotionAt) {
-        const int next = nextEmotion;
-        nextEmotion = -1;
-        Emote(now, (PetEmotion)next);
-    }
-    const bool feeling = EmotionPlaying(now);
-    if (!feeling) {
-        emotion = -1;
-    }
-    // The mood's look, a feeling's over it; a feeling blends in faster.
-    target = kPetLooks[(int)mood];
-    if (feeling) {
-        PetEmotionLook(target, (PetEmotion)emotion);
-    }
-    // Asking to play: big eyes, the brows up in the middle.
-    const bool pleading = now - pleadAt < kPetPleadSeconds;
-    if (pleading) {
-        target.wide = 0.5f;
-        target.open = 1.12f;
-        target.slant = -0.45f;
-        target.lid = 0;
-    }
-    const float rate =
-        1 - (float)std::exp(-dt * (still ? 30 : feeling ? 11 : 7));
-    PetBlend(look, target, rate);
-    // Where the eyes go: the mouse, or the mood's own way.
-    if (mood == PetMood::Lonely || mood == PetMood::Moping) {
-        lookX *= 0.4f;
-        lookY = 0.55f;
-    } else if (mood == PetMood::Focus) {
-        lookX *= 0.25f;
-        lookY = 0.35f;
-    } else if (mood == PetMood::Sleep) {
-        lookX = 0;
-        lookY = 0.2f;
-    }
-    if (act == kPetLook) {
-        lookX = std::sin((now - actStart) * 2.4) > 0 ? 0.95f : -0.95f;
-        lookY = -0.25f;
-    } else if (act == kPetSky) {
-        lookX = 0.1f;
-        lookY = -1;
-    }
-    if (feeling && emotion == (int)PetEmotion::Sad) {
-        lookY = 0.7f;
-    }
-    // (Asking: up at you.)
-    if (pleading) {
-        lookX = 0;
-        lookY = -0.5f;
-    }
-    this->lookX = lookX;
-    this->lookY = lookY;
-    if (still) {
-        eyeX = bodyX = lookX;
-        eyeY = bodyY = lookY;
-        eyeVX = eyeVY = bodyVX = bodyVY = 0;
-    } else {
-        PetSpring(eyeX, eyeVX, lookX, 95, 13, dt);
-        PetSpring(eyeY, eyeVY, lookY, 95, 13, dt);
-        PetSpring(bodyX, bodyVX, lookX, 26, 8.5f, dt);
-        PetSpring(bodyY, bodyVY, lookY, 26, 8.5f, dt);
-    }
-    // Blinks: fast shut, slower open, now and then twice.
-    if (blinkAt <= 0) {
-        blinkAt = now + PetBlinkDelay(PetRandom(random));
-    }
-    if (still) {
-        blinkStart = -1;
-    } else if (blinkStart < 0 && now >= blinkAt && mood != PetMood::Sleep) {
-        // (No wave through the pill: it would keep the island drawing
-        // after every blink.)
-        blinkStart = now;
-    }
-    blink = 1;
-    if (blinkStart >= 0) {
-        const double since = now - blinkStart;
-        blink = (float)PetBlinkOpen(since);
-        if (since >= kPetBlinkSeconds) {
-            blinkStart = -1;
-            if (!blinkTwice && PetRandom(random) < 0.18) {
-                blinkTwice = true;
-                blinkAt = now + 0.12;
-            } else {
-                blinkTwice = false;
-                blinkAt = now + PetBlinkDelay(PetRandom(random));
-            }
-        }
-    }
-    // Something by itself now and then, while idle and not feeling
-    // anything (its personality: calm, normal or lively says how often);
-    // a yawn and a sneeze with their sounds.
-    const double fewest = personality == 0 ? 8 : personality == 2 ? 2 : 4.5;
-    const double most = personality == 0 ? 13 : personality == 2 ? 3.6 : 8;
-    // Bored or moping: only looking around, yawning (without its sound: it
-    // would go on for hours) and stretching, half as often.
-    const bool bored = mood == PetMood::Bored || mood == PetMood::Moping;
-    const double slower = bored ? 2 : 1;
-    if ((mood == PetMood::Idle || bored) && full) {
-        if (actAt <= 0) {
-            actAt = now + (fewest + PetRandom(random) * (most - fewest)) *
-                              slower;
-        }
-        if (act == kPetActNone && !feeling && !pleading && now >= actAt) {
-            act = bored ? PetBoredAct(PetRandom(random))
-                        : PetNextAct(PetRandom(random));
-            actStart = now;
-            Kick(now, 0.35f);
-            if (act == kPetYawn) {
-                Emote(now, PetEmotion::Yawn);
-                if (!bored) {
-                    voice = PetSound::Yawn;
-                }
-            } else if (act == kPetSneeze) {
-                Emote(now, PetEmotion::Sneeze);
-                voice = PetSound::Sneeze;
-            } else if (act == kPetWonder) {
-                Emote(now, PetEmotion::Curious);
-            } else if (act == kPetSparkle) {
-                Burst(now + 0.1, 9, 1.1, 0.7f);
-            }
-        }
-        if (act != kPetActNone && now - actStart > PetActSeconds(act)) {
-            act = kPetActNone;
-            actAt = now + (fewest + PetRandom(random) * (most - fewest)) *
-                              slower;
-        }
-    } else {
-        act = kPetActNone;
-        actAt = now + fewest;
-    }
-    // The dance: a new move each bar (4 beats), its own size; one soft ring
-    // every 8 beats, nothing flashing on each beat.
-    beat.Settle(now);
-    const double position = beat.Position(now);
-    const long long index = (long long)std::floor(position);
-    beatPhase = position - (double)index;
-    const bool newBeat = !beatSeen || index != beatIndex;
-    beatIndex = index;
-    beatSeen = true;
-    if (mood == PetMood::Music && dance && full && newBeat &&
-        (index % 4 == 0 || move < 0)) {
-        move = PetNextMove(move, PetRandom(random), PetRandom(random));
-        amp = 0.8f + 0.55f * (float)PetRandom(random);
-        turn = PetRandom(random) < 0.5 ? 1 : -1;
-        if (index % 8 == 0) {
-            rings.push_back({now, 1.2, 0.9f, false, false});
-        }
-        Kick(now, 0.3f);
-    }
-    if (mood != PetMood::Music) {
-        move = -1;
-    }
-    // A need: a soft ring now and then, hunger flickering like a weak bulb,
-    // a lonely tear (a sad one's too).
-    const bool needy = mood == PetMood::Hungry || mood == PetMood::Thirsty ||
-                       mood == PetMood::Lonely;
-    if (needy && full && asking) {
-        if (now >= needRingAt) {
-            rings.push_back({now, 1.6, 0.8f, true, false});
-            needRingAt = now + 3.6;
-        }
-    } else {
-        needRingAt = 0;
-    }
-    if (mood == PetMood::Hungry && full && asking) {
-        if (dipLeft <= 0 && PetRandom(random) < dt * 1.3) {
-            dipLeft = 0.05 + PetRandom(random) * 0.12;
-        }
-        dipLeft -= dt;
-        flick = dipLeft > 0 ? 0.35f
-                            : 0.85f + 0.15f * (float)(std::sin(now * 17) *
-                                                      std::sin(now * 5.3));
-    } else {
-        dipLeft = 0;
-        flick += (1 - flick) * rate;
-    }
-    if (((mood == PetMood::Lonely && asking) ||
-         (feeling && emotion == (int)PetEmotion::Sad)) &&
-        full && now - tearAt > 6) {
-        tearAt = now;
-    }
-    // A feeling's particles: steam puffs when angry, smoke when frustrated,
-    // the sneeze's sparks.
-    if (feeling && full) {
-        if (emotion == (int)PetEmotion::Angry ||
-            emotion == (int)PetEmotion::Frustrated) {
-            const bool angry = emotion == (int)PetEmotion::Angry;
-            if (now >= puffAt) {
-                puffs.push_back({now, angry ? 0.8 : 1.0,
-                                 (float)(PetRandom(random) - 0.5) *
-                                     (angry ? 0.8f : 0.6f),
-                                 angry});
-                puffAt = now + (angry ? 0.5 : 0.6);
-            }
-        } else if (emotion == (int)PetEmotion::Sneeze && !sneezed &&
-                   now - emotionAt >= 0.45) {
-            sneezed = true;
-            for (int i = 0; i < 7; i++) {
-                const float side = PetRandom(random) < 0.5 ? 0 : kPi;
-                sparks.push_back(
-                    {now, 0.6, (float)(PetRandom(random) - 0.5) * 0.9f + side,
-                     1.8f});
-            }
-        }
-    }
-    // Petted: now and then a heart.
-    if (stroke > 0.4f && full && PetRandom(random) < dt * 2.2) {
-        hearts.push_back({now, 1.3, (float)(PetRandom(random) - 0.5) * 1.4f});
-    }
-    std::erase_if(rings, [&](const PetRing& ring) {
-        return now - ring.at >= ring.life;
-    });
-    std::erase_if(sparks, [&](const PetSpark& spark) {
-        return now - spark.at >= spark.life;
-    });
-    std::erase_if(hearts, [&](const PetHeart& heart) {
-        return now - heart.at >= heart.life;
-    });
-    std::erase_if(puffs, [&](const PetPuff& puff) {
-        return now - puff.at >= puff.life;
-    });
-    std::erase_if(props, [&](const PetPropShown& prop) {
-        return now - prop.at >= prop.life;
-    });
-    std::erase_if(waves, [&](const PetWave& wave) {
-        return now - wave.at >= kPetWaveSeconds;
-    });
-    if (event >= 0 && now - eventAt >= eventLife) {
-        event = -1;
-    }
-    stroke = std::max(0.0f, stroke - (float)dt * 0.8f);
-}
-
-void PetAnim::Burst(double now, int count, double life, float spread) {
-    for (int i = 0; i < count; i++) {
-        sparks.push_back(
-            {now, life * (0.8 + PetRandom(random) * 0.4),
-             (float)(i * 2 * kPi / count + PetRandom(random) * 0.4),
-             (float)(1.2 + PetRandom(random) * 0.8) * spread});
-    }
-}
-
-// A color wave through the pill (only with islandPetGlow and some
-// animation; a beat's small kick makes none).
-void PetAnim::Kick(double now, float amount) {
-    if (!glowWaves || level >= 2 || amount < 0.12f) {
-        return;
-    }
-    if (waves.size() >= kPetWavesMost) {
-        waves.erase(waves.begin());
-    }
-    waves.push_back({now, std::min(amount, 1.0f)});
-}
-
-// The feeling on her lasting at least `atLeast` seconds more (not started
-// again), with a little shake.
-void PetAnim::Prolong(double now, double atLeast) {
-    if (emotion < 0) {
-        return;
-    }
-    emotionLife = std::max(emotionLife, now - emotionAt + atLeast);
-    Kick(now, 0.25f);
-}
-
-void PetAnim::Emote(double now, PetEmotion emotion, double life) {
-    this->emotion = (int)emotion;
-    emotionAt = now;
-    emotionLife = life > 0 ? life : kPetEmotionLife[(int)emotion];
-    sneezed = false;
-    puffAt = now;
-    Kick(now, 0.5f);
-}
-
-// The PC did something (see Island::PetReact): its feeling, its picture
-// beside her, a strong wave through the pill, sparks when proud.
-void PetAnim::React(double now, PetReaction reaction) {
-    const PetReactionLook& info = kPetReactionLooks[(int)reaction];
-    Emote(now, info.emotion);
-    props.push_back({info.prop, now, info.life});
-    Kick(now, 0.8f);
-    if (info.emotion == PetEmotion::Proud && level == 0) {
-        Burst(now + 0.1, 8, 1, 1);
-    }
-}
-
-// Something happens: notified (squash, a spring jump, wide eyes, then a
-// smile and sparks), fed or given water (then a smile), loved (hearts and
-// bliss), woken, made happy. (Without the full animations: the pose and
-// the feeling only, no particles.)
-void PetAnim::Trigger(double now, PetEvent kind) {
-    static constexpr double kLife[] = {1.7, 1.3, 1.3, 1.6, 0.6, 1.2};
-    event = (int)kind;
-    eventAt = now;
-    eventLife = kLife[(int)kind];
-    Kick(now, kind == PetEvent::Notify ? 1.0f : 0.6f);
-    // (Still poses: the smile at once, nothing waiting.)
-    const bool wait = level < 2;
-    switch (kind) {
-        case PetEvent::Notify:
-            if (wait) {
-                Emote(now, PetEmotion::Startled, 0.45);
-            }
-            [[fallthrough]];
-        case PetEvent::Eat:
-        case PetEvent::Drink:
-            if (wait) {
-                nextEmotion = (int)PetEmotion::Smile;
-                nextEmotionAt = now + (kind == PetEvent::Notify ? 0.45 : 0.4);
-            } else {
-                Emote(now, PetEmotion::Smile);
-            }
-            break;
-        case PetEvent::Love:
-            Emote(now, PetEmotion::Bliss);
-            break;
-        case PetEvent::Happy:
-            Emote(now, PetEmotion::Smile, 1.2);
-            break;
-        default:
-            break;
-    }
-    if (level != 0) {
-        return;
-    }
-    switch (kind) {
-        case PetEvent::Notify:
-            rings.push_back({now + 0.15, 1.1, 1.5f, false, false});
-            Burst(now + 0.2, 7, 0.9, 1);
-            break;
-        case PetEvent::Eat:
-            Burst(now + 0.35, 6, 0.7, 0.8f);
-            break;
-        case PetEvent::Drink:
-            rings.push_back({now + 0.3, 1, 1.2f, false, true});
-            break;
-        case PetEvent::Love:
-            for (int i = 0; i < 4; i++) {
-                hearts.push_back({now + i * 0.18, 1.4,
-                                  (float)(PetRandom(random) - 0.5) * 1.4f});
-            }
-            break;
-        case PetEvent::Happy:
-            Burst(now + 0.1, 5, 0.8, 0.9f);
-            break;
-        default:
-            break;
-    }
-}
-
-// Petted (the mouse moving over it): happy eyes and a small wiggle that
-// fade once it stops.
-void PetAnim::Pet(double dt) {
-    stroke = std::min(1.2f, stroke + (float)std::clamp(dt, 0.0, 0.25) * 1.6f);
-}
-
-// Asking to play (bored, see Island::StepPets): the hops and the look (see
-// Step, DrawPetFaisca), with a soft wave through the pill.
-void PetAnim::Plead(double now) {
-    pleadAt = now;
-    Kick(now, 0.4f);
-}
-
-// While it needs frames: the springs settling, a blink, an act, an event, a
-// feeling (or one coming), the petting, its rings, sparks, hearts, puffs,
-// pictures and waves, a tear, the look blending. (The moods that move all
-// the time, hunger's flicker among them, are paced by the island instead,
-// see PetMoodMoves.)
-bool PetAnim::Moving(double now) const {
-    if (EventOn(now) || EmotionPlaying(now) || nextEmotion >= 0 || act ||
-        now - pleadAt < kPetPleadSeconds ||
-        blinkStart >= 0 || stroke > 0 || !rings.empty() || !sparks.empty() ||
-        !hearts.empty() || !puffs.empty() || !props.empty() ||
-        !waves.empty() || (level == 0 && now - tearAt < 1.6)) {
-        return true;
-    }
-    constexpr float kNear = 0.003f;
-    return std::fabs(eyeX - lookX) > kNear || std::fabs(eyeY - lookY) > kNear ||
-           std::fabs(bodyX - lookX) > kNear ||
-           std::fabs(bodyY - lookY) > kNear || std::fabs(eyeVX) > kNear ||
-           std::fabs(eyeVY) > kNear || std::fabs(bodyVX) > kNear ||
-           std::fabs(bodyVY) > kNear || !PetLookNear(look, target) ||
-           (!(mood == PetMood::Hungry && asking) &&
-            std::fabs(flick - 1) > kNear);
-}
-
-// Her reaction's sound (the volume's: none, Windows shows it already;
-// PetSound::Count is none).
-PetSound PetReactionSound(PetReaction reaction) {
-    static constexpr PetSound kSounds[kPetReactions] = {
-        PetSound::FileCopy, PetSound::FileMove,     PetSound::Download,
-        PetSound::Screenshot, PetSound::Count,      PetSound::Usb,
-        PetSound::Charger,  PetSound::WifiDown,     PetSound::WifiUp,
-        PetSound::Song,     PetSound::PomodoroDone, PetSound::Reminder};
-    return kSounds[(int)reaction];
-}
-
-// The moods that move all the time: the dance, working hard (the full
-// animations) and hunger's flicker. The island draws them at most every
-// kPetFrameMs.
-bool PetMoodMoves(PetMood mood, bool dance, int animationLevel) {
-    if (animationLevel >= 2) {
-        return false;
-    }
-    switch (mood) {
-        case PetMood::Music:
-            return dance;
-        case PetMood::Cpu:
-        case PetMood::Ram:
-        case PetMood::Gpu:
-        case PetMood::Hungry:
-            return animationLevel == 0;
-        default:
-            return false;
-    }
-}
-
-// How it's drawn (the color, the color following the mood, the glow and
-// hops allowed past the pill, the animation level) and how much it's seen.
-struct PetStyle {
-    D2D1_COLOR_F color;
-    bool moodColor;
-    bool leak;
-    int animationLevel;
-    float opacity = 1;
-};
-
-// Its colors (islandPetColor): cyan, blue, violet, pink, coral, amber,
-// green and white, then Windows' accent and an own color
-// (islandPetOwnColor).
-constexpr int kPetColorPresets[] = {0x3FD0C9, 0x5AA9FF, 0xA98BFF, 0xFF7EB6,
-                                    0xFF8A5C, 0xFFC24B, 0x5FE08A, 0xEEF3F5};
-constexpr int kPetColorAccent = 8;
-constexpr int kPetColorOwn = 9;
-constexpr int kPetColorChoices = 10;
-int PetColorRgb(int choice, int own, int accent) {
-    if (choice == kPetColorAccent) {
-        return accent & 0xFFFFFF;
-    }
-    if (choice == kPetColorOwn) {
-        return own & 0xFFFFFF;
-    }
-    return kPetColorPresets[std::clamp(choice, 0, kPetColorAccent - 1)];
-}
 
 int WindowsAccentColor();
-// The color of the profile in use (its island's).
-D2D1_COLOR_F PetColor() {
-    const int rgb =
-        PetColorRgb(g_settings.islandPetColor, g_settings.islandPetOwnColor,
-                    WindowsAccentColor());
-    return {((rgb >> 16) & 255) / 255.0f, ((rgb >> 8) & 255) / 255.0f,
-            (rgb & 255) / 255.0f, 1};
-}
-
-// The name shown: the one chosen without the spaces around it, at most
-// kPetNameMax characters (a surrogate pair kept whole), else "Faísca".
-std::wstring PetNameOf(std::wstring_view chosen) {
-    const size_t first = chosen.find_first_not_of(L" \t");
-    if (first == std::wstring_view::npos) {
-        return L"Faísca";
-    }
-    const size_t last = chosen.find_last_not_of(L" \t");
-    std::wstring name(chosen.substr(first, last - first + 1));
-    if (name.size() > kPetNameMax) {
-        size_t cut = kPetNameMax;
-        if (IS_HIGH_SURROGATE(name[cut - 1])) {
-            cut--;
-        }
-        name.resize(cut);
-    }
-    return name;
-}
-
-// The name of the profile in use (islandPetName).
-std::wstring PetName() {
-    return PetNameOf(g_settings.islandPetName);
-}
 
 // A color mixed a share `t` toward another, or toward its gray.
-D2D1_COLOR_F PetMix(D2D1_COLOR_F a, D2D1_COLOR_F b, float t) {
+D2D1_COLOR_F MixColors(D2D1_COLOR_F a, D2D1_COLOR_F b, float t) {
     return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t,
             a.b + (b.b - a.b) * t, a.a};
 }
-D2D1_COLOR_F PetGray(D2D1_COLOR_F a, float t) {
-    const float gray = a.r * 0.3f + a.g * 0.59f + a.b * 0.11f;
-    return PetMix(a, {gray, gray, gray, a.a}, t);
-}
-D2D1_COLOR_F PetAlpha(D2D1_COLOR_F color, float alpha) {
-    color.a = std::clamp(alpha, 0.0f, 1.0f);
-    return color;
-}
 
-// A path of the pet's drawing, made by `draw` (null if it couldn't be).
-template <typename Draw>
-winrt::com_ptr<ID2D1PathGeometry> PetPath(ID2D1RenderTarget* target,
-                                          Draw draw) {
-    winrt::com_ptr<ID2D1Factory> factory;
-    target->GetFactory(factory.put());
-    winrt::com_ptr<ID2D1PathGeometry> path;
-    winrt::com_ptr<ID2D1GeometrySink> sink;
-    if (!factory || FAILED(factory->CreatePathGeometry(path.put())) ||
-        FAILED(path->Open(sink.put()))) {
-        return nullptr;
-    }
-    draw(sink.get());
-    return SUCCEEDED(sink->Close()) ? path : nullptr;
-}
-
-// A radial brush from the middle out: `stops` (offset, color) over
-// `radius`, its light from `origin` (relative to the middle).
-winrt::com_ptr<ID2D1RadialGradientBrush> PetGlowBrush(
-    ID2D1RenderTarget* target,
-    const D2D1_GRADIENT_STOP* stops,
-    UINT32 count,
-    float radius,
-    D2D1_POINT_2F origin) {
-    winrt::com_ptr<ID2D1GradientStopCollection> collection;
-    winrt::com_ptr<ID2D1RadialGradientBrush> brush;
-    if (SUCCEEDED(target->CreateGradientStopCollection(stops, count,
-                                                       collection.put()))) {
-        target->CreateRadialGradientBrush(
-            D2D1::RadialGradientBrushProperties({0, 0}, origin, radius,
-                                                radius),
-            collection.get(), brush.put());
-    }
-    return brush;
-}
-
-// An arc of a circle of radius 1 around the middle, from angle `from` to
-// `to` (radians, clockwise on the screen, less than half a turn), open:
-// drawn at any size and turn under a transform.
-winrt::com_ptr<ID2D1PathGeometry> PetUnitArc(ID2D1RenderTarget* target,
-                                             float from,
-                                             float to) {
-    return PetPath(target, [&](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({std::cos(from), std::sin(from)},
-                          D2D1_FIGURE_BEGIN_HOLLOW);
-        sink->AddArc({{std::cos(to), std::sin(to)},
-                      {1, 1},
-                      0,
-                      D2D1_SWEEP_DIRECTION_CLOCKWISE,
-                      D2D1_ARC_SIZE_SMALL});
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-    });
-}
-
-// One eye's shape (see PetEyePoints), kept while it doesn't change: what
-// it was made from, how far its middle is open and where its top is.
-struct PetEyeShape {
-    std::array<float, 8> key{};
-    winrt::com_ptr<ID2D1PathGeometry> path;
-    float top = 0;
-    float open = 0;
-    float half = 0;
-};
-
-// What the pet is drawn with on one drawing target, made once and kept
-// (see PetPaintFor), so a frame makes nothing new: a brush, round caps,
-// the halo's, the body's and the pill's glow gradients (made again only
-// when her color, or the body's hot spot, changes enough to see; their
-// size, place and strength are set as drawn), the shapes drawn at a unit
-// size under a transform, and the last eyes' shapes (made again only when
-// an eye changes its shape: a blink, a feeling).
-struct PetPaint {
-    winrt::com_ptr<ID2D1RenderTarget> target;
-    winrt::com_ptr<ID2D1SolidColorBrush> brush;
-    winrt::com_ptr<ID2D1StrokeStyle> caps;
-    winrt::com_ptr<ID2D1RadialGradientBrush> halo;
-    winrt::com_ptr<ID2D1RadialGradientBrush> core;
-    winrt::com_ptr<ID2D1RadialGradientBrush> wash;
-    winrt::com_ptr<ID2D1RadialGradientBrush> wave;
-    // (The reflex game's glow, see PetGames::DrawReflex.)
-    winrt::com_ptr<ID2D1RadialGradientBrush> reflex;
-    uint64_t haloKey = 0;
-    uint64_t coreKey = 0;
-    uint64_t washKey = 0;
-    uint64_t waveKey = 0;
-    uint64_t reflexKey = 0;
-    winrt::com_ptr<ID2D1PathGeometry> rim;
-    winrt::com_ptr<ID2D1PathGeometry> fanArc;
-    winrt::com_ptr<ID2D1PathGeometry> wifiArc;
-    winrt::com_ptr<ID2D1PathGeometry> soundArc;
-    winrt::com_ptr<ID2D1PathGeometry> heart;
-    winrt::com_ptr<ID2D1PathGeometry> sweat;
-    winrt::com_ptr<ID2D1PathGeometry> bolt;
-    winrt::com_ptr<ID2D1PathGeometry> question;
-    winrt::com_ptr<ID2D1PathGeometry> tail;
-    winrt::com_ptr<ID2D1PathGeometry> stem;
-    winrt::com_ptr<ID2D1PathGeometry> drop;
-    std::array<PetEyeShape, 4> eyes;
-    size_t nextEye = 0;
-    unsigned long long usedAt = 0;
-};
-// (The island's targets, its panels', her window's; on the island's
-// thread only, let go with it, see ReleasePetPaints, and with a panel's
-// window, see ForgetPetPaint; room for all made at once.)
-constexpr size_t kPetPaintsMost = 8;
-[[clang::no_destroy]] std::optional<std::vector<PetPaint>> g_petPaints;
-unsigned long long g_petPaintUses = 0;
-
-// The paint kept for `target` (made the first time; the one least used
-// lately makes room), null if it couldn't be made. It holds the target,
-// so its address can't be another target's while kept.
-PetPaint* PetPaintFor(ID2D1RenderTarget* target) {
-    g_petPaintUses++;
-    if (!g_petPaints) {
-        g_petPaints.emplace().reserve(kPetPaintsMost);
-    }
-    std::vector<PetPaint>& paints = *g_petPaints;
-    for (PetPaint& paint : paints) {
-        if (paint.target.get() == target) {
-            paint.usedAt = g_petPaintUses;
-            return &paint;
-        }
-    }
-    PetPaint made;
-    winrt::com_ptr<ID2D1Factory> factory;
-    target->GetFactory(factory.put());
-    if (!factory ||
-        FAILED(target->CreateSolidColorBrush(D2D1::ColorF(0, 0),
-                                             made.brush.put())) ||
-        FAILED(factory->CreateStrokeStyle(
-            D2D1::StrokeStyleProperties(
-                D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
-                D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND),
-            nullptr, 0, made.caps.put()))) {
-        return nullptr;
-    }
-    made.target.copy_from(target);
-    made.usedAt = g_petPaintUses;
-    made.rim = PetUnitArc(target, 1.05f * kPi, 1.6f * kPi);
-    made.fanArc = PetUnitArc(target, 0, 0.9f);
-    made.wifiArc = PetUnitArc(target, 1.2f * kPi, 1.8f * kPi);
-    made.soundArc = PetUnitArc(target, -0.6f, 0.6f);
-    made.heart = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({0, 0.35f}, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddBezier({{-0.55f, 0}, {-0.3f, -0.45f}, {0, -0.15f}});
-        sink->AddBezier({{0.3f, -0.45f}, {0.55f, 0}, {0, 0.35f}});
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    made.sweat = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({0, -0.2f}, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddQuadraticBezier({{0.13f, 0}, {0, 0.07f}});
-        sink->AddQuadraticBezier({{-0.13f, 0}, {0, -0.2f}});
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    made.bolt = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({0.1f, -0.6f}, D2D1_FIGURE_BEGIN_FILLED);
-        for (const D2D1_POINT_2F at : {D2D1_POINT_2F{-0.35f, 0.08f},
-                                       D2D1_POINT_2F{0, 0.08f},
-                                       D2D1_POINT_2F{-0.12f, 0.6f},
-                                       D2D1_POINT_2F{0.38f, -0.1f},
-                                       D2D1_POINT_2F{0.02f, -0.1f}}) {
-            sink->AddLine(at);
-        }
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    made.question = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({-0.22f, -0.22f}, D2D1_FIGURE_BEGIN_HOLLOW);
-        sink->AddBezier({{-0.22f, -0.5f}, {0.24f, -0.5f}, {0.24f, -0.24f}});
-        sink->AddBezier({{0.24f, -0.06f}, {0, -0.04f}, {0, 0.16f}});
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-    });
-    made.tail = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({-0.4f, -0.46f}, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddQuadraticBezier({{-0.3f, -0.62f}, {-0.25f, -0.82f}});
-        sink->AddQuadraticBezier({{-0.14f, -0.6f}, {-0.06f, -0.46f}});
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    made.stem = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({0, -0.16f}, D2D1_FIGURE_BEGIN_HOLLOW);
-        sink->AddQuadraticBezier({{0.04f, -0.32f}, {0.16f, -0.36f}});
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-    });
-    made.drop = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({0, -0.34f}, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddBezier({{0.27f, -0.02f}, {0.22f, 0.3f}, {0, 0.3f}});
-        sink->AddBezier({{-0.22f, 0.3f}, {-0.27f, -0.02f}, {0, -0.34f}});
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    if (paints.size() < kPetPaintsMost) {
-        paints.push_back(std::move(made));
-        return &paints.back();
-    }
-    PetPaint* oldest = &paints.front();
-    for (PetPaint& paint : paints) {
-        if (paint.usedAt < oldest->usedAt) {
-            oldest = &paint;
-        }
-    }
-    *oldest = std::move(made);
-    return oldest;
-}
-
-// (When the island's thread ends.)
-void ReleasePetPaints() {
-    g_petPaints.reset();
-}
-
-// A target let go by its owner (a panel's window gone): its paint too, so
-// the cache doesn't keep it (and its device) alive.
-void ForgetPetPaint(ID2D1RenderTarget* target) {
-    if (g_petPaints && target) {
-        std::erase_if(*g_petPaints, [target](const PetPaint& paint) {
-            return paint.target.get() == target;
-        });
-    }
-}
-
-// A color in steps fine enough not to be seen (64 a channel), and its key.
-D2D1_COLOR_F PetStepped(D2D1_COLOR_F color, uint64_t* key) {
-    const int r = std::clamp((int)std::lround(color.r * 63), 0, 63);
-    const int g = std::clamp((int)std::lround(color.g * 63), 0, 63);
-    const int b = std::clamp((int)std::lround(color.b * 63), 0, 63);
-    *key = 1ull << 40 | (uint64_t)r << 12 | (uint64_t)g << 6 | (uint64_t)b;
-    return {r / 63.0f, g / 63.0f, b / 63.0f, 1};
-}
-
-// The gradient `brush` with these stops (made again only for another
-// `key`); its size, place and strength are set as it's drawn.
-ID2D1RadialGradientBrush* PetGradient(
-    PetPaint& paint,
-    winrt::com_ptr<ID2D1RadialGradientBrush>& brush,
-    uint64_t& made,
-    uint64_t key,
-    const D2D1_GRADIENT_STOP* stops,
-    UINT32 count) {
-    if (!brush || made != key) {
-        brush = PetGlowBrush(paint.target.get(), stops, count, 1, {0, 0});
-        made = brush ? key : 0;
-    }
-    return brush.get();
-}
-
-// Her color now: chosen, toward blue, amber or gray with the mood
-// (islandPetMoodColor), and most of the way to red when angry (half way
-// between a cool color and red would be gray).
-D2D1_COLOR_F PetShownColor(const PetLookParams& a, const PetStyle& style) {
-    D2D1_COLOR_F color = style.color;
-    color.a = 1;
-    if (style.moodColor) {
-        color = PetMix(color, {0.478f, 0.655f, 1, 1}, a.cool);
-        color = PetMix(color, {1, 0.702f, 0.278f, 1}, a.warm * 0.6f);
-        color = PetGray(color, a.sat);
-    }
-    return PetMix(color, {1, 0.329f, 0.282f, 1},
-                  std::min(0.95f, std::clamp(a.red, 0.0f, 1.0f) * 1.5f));
-}
-
-// One eye (`side` -1 left, 1 right), `ew` wide and `eh` tall: its
-// ellipse cut by the top lid (down with `lid`, tilted with the slant: up
-// toward the middle when angry, down when sad) and the lower lid (up with
-// `happy`: the smile), bent into a V when squeezed, wider when wide open;
-// closed, a thin rounded line (along the top when smiling, along the
-// bottom when the lid came down). 19 points along its top and its bottom.
-constexpr int kPetEyePoints = 19;
-void PetEyePoints(float side,
-                  float ew,
-                  float eh,
-                  const PetLookParams& a,
-                  float happy,
-                  float blink,
-                  D2D1_POINT_2F* top,
-                  D2D1_POINT_2F* bottom) {
-    const float wideA = ew / 2 * (1 + a.wide * 0.25f);
-    const float wideB =
-        std::max(0.01f, eh / 2 * std::clamp(a.open, 0.0f, 1.35f) * blink *
-                            (1 + a.wide * 0.18f));
-    const float thin = ew * 0.3f;
-    for (int i = 0; i < kPetEyePoints; i++) {
-        const float u = -1 + 2.0f * i / (kPetEyePoints - 1);
-        const float x = u * wideA;
-        const float e = std::sqrt(std::max(0.0f, 1 - u * u));
-        const float yTop = -wideB * e;
-        const float yBottom = wideB * e;
-        const float lidY = -wideB + a.lid * 2 * wideB +
-                           a.slant * wideB * (-side * u) * 1.1f;
-        const float lowY = wideB - happy * 2.4f * wideB * (1 - u * u * 0.78f);
-        float t0 = std::max(yTop, lidY);
-        float b0 = std::min(yBottom, lowY);
-        if (a.squeeze > 0.01f) {
-            const float v = a.squeeze * wideB * 0.7f * (1 - std::fabs(u));
-            t0 += v;
-            b0 += v;
-        }
-        const float thick = thin * std::sqrt(e) + 0.3f;
-        if (b0 - t0 < thick) {
-            const float middle = happy >= a.lid ? yTop + thick / 2
-                                 : a.lid > 0.5f ? yBottom - thick / 2
-                                                : (t0 + b0) / 2;
-            t0 = middle - thick / 2;
-            b0 = middle + thick / 2;
-        }
-        top[i] = {x, t0};
-        bottom[i] = {x, b0};
-    }
-}
-
-// The eye's shape from the paint's last ones, or made (see PetEyePoints).
-const PetEyeShape* PetEyeFor(PetPaint& paint,
-                             float side,
-                             float ew,
-                             float eh,
-                             const PetLookParams& a,
-                             float happy,
-                             float blink) {
-    auto step = [](float v) { return std::round(v * 64) / 64; };
-    const std::array<float, 8> key{
-        side,          step(ew),     step(eh * std::clamp(a.open, 0.0f, 1.35f) *
-                                          blink),
-        step(a.lid),   step(a.slant), step(happy),
-        step(a.squeeze), step(a.wide)};
-    for (const PetEyeShape& shape : paint.eyes) {
-        if (shape.path && shape.key == key) {
-            return &shape;
-        }
-    }
-    D2D1_POINT_2F top[kPetEyePoints];
-    D2D1_POINT_2F bottom[kPetEyePoints];
-    PetEyePoints(side, ew, eh, a, happy, blink, top, bottom);
-    PetEyeShape& shape = paint.eyes[paint.nextEye];
-    paint.nextEye = (paint.nextEye + 1) % paint.eyes.size();
-    shape.key = key;
-    shape.path = PetPath(paint.target.get(), [&](ID2D1GeometrySink* sink) {
-        sink->BeginFigure(top[0], D2D1_FIGURE_BEGIN_FILLED);
-        for (int i = 1; i < kPetEyePoints; i++) {
-            sink->AddLine(top[i]);
-        }
-        for (int i = kPetEyePoints - 1; i >= 0; i--) {
-            sink->AddLine(bottom[i]);
-        }
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    shape.top = top[kPetEyePoints / 2].y;
-    shape.open = bottom[kPetEyePoints / 2].y - shape.top;
-    shape.half = std::fabs(top[0].x);
-    return shape.path ? &shape : nullptr;
-}
-
-// The marks of working hard, around the body (the target already at its
-// middle, `place`): the processor's heat rising and a drop of sweat, the
-// memory's blocks circling, the graphics card's fan spinning.
-void DrawPetStress(ID2D1RenderTarget* target,
-                   PetPaint& paint,
-                   const D2D1::Matrix3x2F& place,
-                   float h,
-                   float r,
-                   D2D1_COLOR_F color,
-                   double t,
-                   PetMood mood,
-                   bool leak,
-                   float opacity) {
-    ID2D1SolidColorBrush* brush = paint.brush.get();
-    ID2D1StrokeStyle* caps = paint.caps.get();
-    const float line = std::max(0.8f, h * 0.035f);
-    if (mood == PetMood::Cpu) {
-        // (Each stroke as short lines with round ends: nothing made.)
-        for (int i = 0; i < 3; i++) {
-            const float p = (float)std::fmod(t * 0.9 + i / 3.0, 1.0);
-            const float x0 = (i - 1) * r * 0.5f;
-            const float y0 = -r * 1.05f - p * r * (leak ? 0.9f : 0.45f);
-            brush->SetColor(D2D1::ColorF(
-                1, 0.667f, 0.353f,
-                (float)std::sin(p * kPi) * 0.8f * opacity));
-            D2D1_POINT_2F from{};
-            for (int k = 0; k <= 6; k++) {
-                const D2D1_POINT_2F at{
-                    x0 + (float)std::sin(k * 1.1 + t * 7 + i) * r * 0.07f,
-                    y0 - k * r * 0.07f};
-                if (k > 0) {
-                    target->DrawLine(from, at, brush, line, caps);
-                }
-                from = at;
-            }
-        }
-        const float p = (float)(std::fmod(t, 2.2) / 2.2);
-        if (p < 0.7f && paint.sweat) {
-            const float k = p / 0.7f;
-            target->SetTransform(D2D1::Matrix3x2F::Scale(r, r) *
-                                 D2D1::Matrix3x2F::Translation(
-                                     r * 0.92f, -r * 0.35f + k * r * 0.8f) *
-                                 place);
-            brush->SetColor(D2D1::ColorF(
-                0.784f, 0.922f, 1,
-                0.9f * (float)std::sin(k * kPi) * opacity));
-            target->FillGeometry(paint.sweat.get(), brush);
-            target->SetTransform(place);
-        }
-    } else if (mood == PetMood::Ram) {
-        for (int i = 0; i < 5; i++) {
-            const double angle = t * 0.7 + i * 2 * kPi / 5;
-            const float bx = (float)std::cos(angle) * r * 1.5f;
-            const float by = (float)std::sin(angle) * r * 1.5f * 0.42f -
-                             r * 0.1f;
-            const bool front = std::sin(angle) > 0;
-            const float size = r * (front ? 0.26f : 0.2f);
-            brush->SetColor(PetAlpha(PetMix(color, {1, 1, 1, 1}, 0.3f),
-                                     (front ? 0.9f : 0.45f) * opacity));
-            target->FillRoundedRectangle(
-                {{bx - size / 2, by - size / 2, bx + size / 2, by + size / 2},
-                 size * 0.25f,
-                 size * 0.25f},
-                brush);
-        }
-    } else if (mood == PetMood::Gpu && paint.fanArc) {
-        static constexpr D2D1_COLOR_F kHues[3] = {{1, 0.431f, 0.667f, 1},
-                                                  {0.353f, 0.824f, 1, 1},
-                                                  {1, 0.839f, 0.353f, 1}};
-        const float radius = r * 1.38f;
-        for (int i = 0; i < 3; i++) {
-            const double from = t * 7 + i * 2 * kPi / 3;
-            target->SetTransform(
-                D2D1::Matrix3x2F::Rotation(
-                    (float)std::fmod(from * 180 / kPi, 360.0)) *
-                D2D1::Matrix3x2F::Scale(radius, radius) * place);
-            brush->SetColor(
-                PetAlpha(PetMix(color, kHues[i], 0.55f), 0.85f * opacity));
-            target->DrawGeometry(paint.fanArc.get(), brush,
-                                 line * 1.2f / radius, caps);
-        }
-        target->SetTransform(place);
-    }
-}
-
-// A reaction's picture beside her, `h` her height and `r` her radius (the
-// target at her middle, `place`): it comes in over its first fifth and
-// goes over its last quarter. Documents copying or moving, the download's
-// arrow dropping in, the screenshot's flash, sound waves, a plug coming
-// up, a bolt, "?" (the Wi-Fi gone), Wi-Fi's arcs, a note, a check drawn in
-// and a ringing "!".
-void DrawPetProp(ID2D1RenderTarget* target,
-                 PetPaint& paint,
-                 const D2D1::Matrix3x2F& place,
-                 const PetPropShown& prop,
-                 double now,
-                 float h,
-                 float r,
-                 D2D1_COLOR_F color,
-                 float seen) {
-    const float e = (float)((now - prop.at) / prop.life);
-    if (e < 0 || e > 1) {
-        return;
-    }
-    ID2D1SolidColorBrush* brush = paint.brush.get();
-    ID2D1StrokeStyle* caps = paint.caps.get();
-    const float shown =
-        (float)PetEase(e / 0.2f) * (1 - (float)PetEase((e - 0.75f) / 0.25f)) *
-        seen;
-    const float s = h * 0.2f;
-    auto lerp = [](float a, float b, float k) { return a + (b - a) * k; };
-    const D2D1_COLOR_F light = PetMix(color, {1, 1, 1, 1}, 0.4f);
-    auto doc = [&](float x, float y, float turn) {
-        target->SetTransform(D2D1::Matrix3x2F::Rotation(turn * 180 / kPi) *
-                             D2D1::Matrix3x2F::Translation(x, y) * place);
-        brush->SetColor(D2D1::ColorF(0.957f, 0.969f, 0.973f, shown));
-        target->FillRoundedRectangle({{-s * 0.4f, -s * 0.52f, s * 0.4f,
-                                       s * 0.52f},
-                                      s * 0.12f,
-                                      s * 0.12f},
-                                     brush);
-        brush->SetColor(D2D1::ColorF(0.118f, 0.157f, 0.176f, 0.35f * shown));
-        for (int i = 0; i < 3; i++) {
-            const float y0 = -s * 0.25f + i * s * 0.2f;
-            target->FillRectangle({-s * 0.24f, y0, s * 0.24f, y0 + s * 0.07f},
-                                  brush);
-        }
-        target->SetTransform(place);
-    };
-    switch (prop.kind) {
-        case PetProp::Copy: {
-            const float k = (float)PetEase((e - 0.1f) / 0.5f);
-            doc(r * 1.2f, -r * 0.4f, -0.1f);
-            doc(r * 1.2f + k * r * 0.9f, -r * 0.4f - k * r * 0.5f, 0.15f);
-            break;
-        }
-        case PetProp::Move: {
-            const float k = (float)PetEase(e / 0.8f);
-            doc(lerp(-r * 1.6f, r * 1.6f, k),
-                -r * 1.15f - std::sin(k * kPi) * r * 0.3f,
-                std::sin(k * 10) * 0.1f);
-            break;
-        }
-        case PetProp::Download: {
-            const float k = std::clamp(e / 0.55f, 0.0f, 1.0f);
-            if (k < 1) {
-                const float y = lerp(-r * 2.2f, -r * 0.4f, (float)PetEase(k));
-                const float width = h * 0.06f;
-                brush->SetColor(PetAlpha(light, shown));
-                target->DrawLine({0, y - s * 0.5f}, {0, y + s * 0.4f}, brush,
-                                 width, caps);
-                target->DrawLine({-s * 0.35f, y + s * 0.05f},
-                                 {0, y + s * 0.4f}, brush, width, caps);
-                target->DrawLine({0, y + s * 0.4f},
-                                 {s * 0.35f, y + s * 0.05f}, brush, width,
-                                 caps);
-            }
-            break;
-        }
-        case PetProp::Flash: {
-            const float k = std::clamp(e / 0.3f, 0.0f, 1.0f);
-            const float radius = r * (1 + k * 2.2f);
-            brush->SetColor(D2D1::ColorF(1, 1, 1, 0.85f * (1 - k) * shown));
-            target->FillEllipse({{0, 0}, radius, radius}, brush);
-            break;
-        }
-        case PetProp::Waves:
-            if (!paint.soundArc) {
-                break;
-            }
-            for (int i = 0; i < 3; i++) {
-                const float k = std::fmod(e * 2 + i / 3.0f, 1.0f);
-                const float radius = r * (0.6f + k * 1.1f);
-                target->SetTransform(
-                    D2D1::Matrix3x2F::Scale(radius, radius) *
-                    D2D1::Matrix3x2F::Translation(r * 0.6f, 0) * place);
-                brush->SetColor(PetAlpha(color, (1 - k) * 0.8f * shown));
-                target->DrawGeometry(paint.soundArc.get(), brush,
-                                     h * 0.04f / radius, caps);
-            }
-            target->SetTransform(place);
-            break;
-        case PetProp::Plug: {
-            const float k = (float)PetEase(e / 0.35f);
-            const float x = r * 1.25f;
-            const float y = lerp(r * 0.8f, 0, k);
-            brush->SetColor(D2D1::ColorF(0.788f, 0.824f, 0.839f, shown));
-            target->FillRoundedRectangle(
-                {{x - s * 0.3f, y - s * 0.25f, x + s * 0.3f, y + s * 0.25f},
-                 s * 0.08f,
-                 s * 0.08f},
-                brush);
-            brush->SetColor(D2D1::ColorF(0.545f, 0.592f, 0.612f, shown));
-            target->FillRectangle(
-                {x - s * 0.18f, y - s * 0.48f, x - s * 0.08f, y - s * 0.23f},
-                brush);
-            target->FillRectangle(
-                {x + s * 0.08f, y - s * 0.48f, x + s * 0.18f, y - s * 0.23f},
-                brush);
-            break;
-        }
-        case PetProp::Bolt: {
-            const float k =
-                std::sin(std::clamp(e / 0.3f, 0.0f, 1.0f) * kPi / 2) * s;
-            if (paint.bolt && k > 0.01f) {
-                target->SetTransform(D2D1::Matrix3x2F::Scale(k, k) *
-                                     D2D1::Matrix3x2F::Translation(
-                                         0, -r * 1.5f) *
-                                     place);
-                brush->SetColor(D2D1::ColorF(1, 0.827f, 0.302f, shown));
-                target->FillGeometry(paint.bolt.get(), brush);
-                target->SetTransform(place);
-            }
-            break;
-        }
-        case PetProp::Question:
-        case PetProp::Alarm: {
-            const bool alarm = prop.kind == PetProp::Alarm;
-            const float k = std::sin(std::clamp(e / 0.25f, 0.0f, 1.0f) * kPi /
-                                     2) *
-                            h * 0.42f;
-            if (k < 0.01f) {
-                break;
-            }
-            const float wobble =
-                alarm ? (float)std::sin(now * 30) * 0.2f * (1 - e) : 0;
-            target->SetTransform(
-                D2D1::Matrix3x2F::Scale(k, k) *
-                D2D1::Matrix3x2F::Rotation(wobble * 180 / kPi) *
-                D2D1::Matrix3x2F::Translation(r * 0.2f, -r * 1.55f) * place);
-            brush->SetColor(alarm ? D2D1::ColorF(1, 0.761f, 0.294f, shown)
-                                  : D2D1::ColorF(0.933f, 0.953f, 0.961f,
-                                                 shown));
-            if (alarm) {
-                target->DrawLine({0, -0.45f}, {0, 0.14f}, brush, 0.16f, caps);
-            } else if (paint.question) {
-                target->DrawGeometry(paint.question.get(), brush, 0.15f, caps);
-            }
-            target->FillEllipse({{0, 0.4f}, 0.09f, 0.09f}, brush);
-            target->SetTransform(place);
-            break;
-        }
-        case PetProp::Wifi:
-            if (!paint.wifiArc) {
-                break;
-            }
-            for (int i = 1; i <= 3; i++) {
-                const float k = std::clamp(e * 4 - i * 0.4f, 0.0f, 1.0f);
-                const float radius = i * s * 0.32f;
-                target->SetTransform(
-                    D2D1::Matrix3x2F::Scale(radius, radius) *
-                    D2D1::Matrix3x2F::Translation(0, -r * 0.9f) * place);
-                brush->SetColor(PetAlpha(light, shown * k));
-                target->DrawGeometry(paint.wifiArc.get(), brush,
-                                     h * 0.045f / radius, caps);
-            }
-            target->SetTransform(place);
-            break;
-        case PetProp::Note: {
-            const float x = r * (1 + e * 0.6f);
-            const float y = -r * (0.8f + e * 1.2f);
-            brush->SetColor(PetAlpha(PetMix(color, {1, 1, 1, 1}, 0.5f), shown));
-            target->FillRectangle(
-                {x + s * 0.16f, y - s * 0.7f, x + s * 0.24f, y}, brush);
-            target->SetTransform(D2D1::Matrix3x2F::Rotation(-0.4f * 180 / kPi) *
-                                 D2D1::Matrix3x2F::Translation(x, y) * place);
-            target->FillEllipse({{0, 0}, s * 0.22f, s * 0.16f}, brush);
-            target->SetTransform(place);
-            break;
-        }
-        case PetProp::Check: {
-            const float k = std::clamp(e / 0.4f, 0.0f, 1.0f);
-            const D2D1_POINT_2F p1{-s * 0.4f, -r * 1.5f};
-            const D2D1_POINT_2F p2{-s * 0.1f, -r * 1.5f + s * 0.3f};
-            const D2D1_POINT_2F p3{s * 0.45f, -r * 1.5f - s * 0.35f};
-            const float width = h * 0.07f;
-            brush->SetColor(D2D1::ColorF(0.373f, 0.878f, 0.541f, shown));
-            if (k < 0.4f) {
-                const float q = k / 0.4f;
-                target->DrawLine(p1,
-                                 {lerp(p1.x, p2.x, q), lerp(p1.y, p2.y, q)},
-                                 brush, width, caps);
-            } else {
-                const float q = (k - 0.4f) / 0.6f;
-                target->DrawLine(p1, p2, brush, width, caps);
-                target->DrawLine(p2,
-                                 {lerp(p2.x, p3.x, q), lerp(p2.y, p3.y, q)},
-                                 brush, width, caps);
-            }
-            break;
-        }
-    }
-}
-
-// Draws the pet in the middle of `center` for a pet height `h` (pixels),
-// with its rings, particles, the marks of working hard, the reactions'
-// pictures and, asleep, a z drifting up. (Not clipped: see
-// Island::DrawPillPet for the pill.) Nothing is made per frame: see
-// PetPaint.
-void DrawPetFaisca(ID2D1RenderTarget* target,
-                   D2D1_POINT_2F center,
-                   float h,
-                   const PetAnim& anim,
-                   double now,
-                   PetMood mood,
-                   const PetStyle& style) {
-    const float seen = std::clamp(style.opacity, 0.0f, 1.0f);
-    if (h < 4 || seen < 0.01f) {
-        return;
-    }
-    PetPaint* paint = PetPaintFor(target);
-    if (!paint) {
-        return;
-    }
-    ID2D1SolidColorBrush* brush = paint->brush.get();
-    ID2D1StrokeStyle* caps = paint->caps.get();
-    const PetLookParams& a = anim.look;
-    const int level = style.animationLevel;
-    const bool still = level >= 2;
-    const bool full = level == 0;
-    const double t = now;
-    D2D1_COLOR_F color = PetShownColor(a, style);
-    const float r0 = h * 0.3f;
-    // (Hops and jumps reach higher when she may leave the pill.)
-    const float lift = style.leak ? 1.0f : 0.4f;
-    float x = 0;
-    float y = a.y * h;
-    float sx = 1;
-    float sy = 1;
-    float rot = 0;
-    float glow = a.glow * anim.flick;
-    // Breathing and a slow float (in the frames that run anyway).
-    if (!still) {
-        const float breath = (float)std::sin(t * 1.6);
-        y += breath * h * 0.012f;
-        sx += breath * 0.015f;
-        sy -= breath * 0.015f;
-        glow *= 0.94f + 0.06f * breath;
-    }
-    // The dance: the bar's move, its size; landings squashed (a plain bob
-    // with the partial animations).
-    if (mood == PetMood::Music && anim.dance && !still) {
-        const float ph = (float)anim.beatPhase;
-        const float hop = 4 * ph * (1 - ph);
-        const float size = anim.amp;
-        const long long index = anim.beatIndex;
-        const float side = index % 2 ? 1.0f : -1.0f;
-        const float b = (float)(((index % 4) + 4) % 4) + ph;
-        const float bar = b / 4;
-        auto land = [&](float p) {
-            if (p < 0.13f) {
-                const float k = 1 - p / 0.13f;
-                sx += 0.14f * k * size;
-                sy -= 0.16f * k * size;
-            }
-        };
-        if (!full) {
-            y -= hop * h * 0.12f * lift;
-        } else {
-            switch (anim.move) {
-                case kPetSway:
-                    x = std::sin(b * kPi) * h * 0.12f * size;
-                    rot = std::sin(b * kPi) * 0.26f * size;
-                    y -= std::fabs(std::cos(b * kPi)) * h * 0.04f;
-                    break;
-                case kPetDouble: {
-                    const float p2 = std::fmod(ph * 2, 1.0f);
-                    y -= 4 * p2 * (1 - p2) * h * 0.15f * lift * size;
-                    land(p2);
-                    break;
-                }
-                case kPetSpin:
-                    rot = (float)PetEase(bar) * 2 * kPi * anim.turn;
-                    y -= hop * h * 0.1f * lift;
-                    break;
-                case kPetSideHop:
-                    y -= hop * h * 0.24f * lift * size;
-                    x = (-side + 2 * side * (float)PetEase(ph)) * h * 0.1f *
-                        size;
-                    land(ph);
-                    break;
-                case kPetWiggle: {
-                    const float w = std::sin(b * kPi * 2);
-                    sx += 0.13f * w * size;
-                    sy -= 0.13f * w * size;
-                    y -= std::max(0.0f, w) * h * 0.035f;
-                    break;
-                }
-                case kPetShimmy:
-                    x = (float)std::sin(t * 38) * h * 0.03f * size;
-                    sy += 0.04f * std::sin(b * kPi * 2);
-                    rot = (float)std::sin(t * 19) * 0.08f;
-                    break;
-                case kPetNod: {
-                    const float p2 = std::fmod(ph * 2, 1.0f);
-                    const float k = (1 - p2) * (1 - p2) * (1 - p2);
-                    y += k * h * 0.07f * size;
-                    sy -= 0.06f * k;
-                    break;
-                }
-                case kPetTwirl: {
-                    const float k = std::sin(bar * kPi);
-                    rot = k * kPi * anim.turn;
-                    y -= k * h * 0.22f * lift;
-                    sx -= 0.05f * k;
-                    break;
-                }
-                case kPetWave:
-                    x = std::sin(b * kPi * 0.5f) * h * 0.14f * size;
-                    y -= std::fabs(std::sin(b * kPi)) * h * 0.1f * lift;
-                    rot = std::cos(b * kPi * 0.5f) * 0.2f;
-                    break;
-                case kPetJoy:
-                    y -= hop * h * 0.14f * lift;
-                    land(ph);
-                    break;
-                default:
-                    y -= hop * h * 0.3f * lift * size;
-                    land(ph);
-                    if (ph >= 0.13f) {
-                        sx -= 0.04f * hop;
-                        sy += 0.06f * hop;
-                    }
-                    break;
-            }
-        }
-    }
-    // Working hard: the processor pants, the memory puffs up and sways
-    // heavily, the graphics card's light shifts.
-    if (full && mood == PetMood::Cpu) {
-        y += (float)std::sin(t * 38) * h * 0.007f;
-        const float pant = (float)std::sin(t * 9) * 0.035f;
-        sx += pant;
-        sy -= pant;
-    } else if (full && mood == PetMood::Ram) {
-        rot = (float)std::sin(t * 1.3) * 0.08f;
-        y += (float)std::fabs(std::sin(t * 1.3)) * h * 0.02f;
-        sx += 0.04f;
-        sy -= 0.03f;
-    } else if (full && mood == PetMood::Gpu) {
-        glow += 0.08f * (float)std::sin(t * 12);
-    }
-    // A feeling's motion, fading over its last 0.3 s: angry shakes,
-    // frustrated sinks and flattens, proud bounces, bliss sways, startled
-    // jumps, giggles shake little hops, a yawn stretches, a sneeze winds up
-    // and bursts, curious tilts, sad sinks.
-    const bool feeling = anim.EmotionPlaying(now);
-    if (feeling && !still) {
-        const float e = (float)(now - anim.emotionAt);
-        const float fade =
-            1 - (float)PetEase((e - anim.emotionLife + 0.3) / 0.3);
-        switch ((PetEmotion)anim.emotion) {
-            case PetEmotion::Angry:
-                x += std::sin(e * 46) * h * 0.025f * fade;
-                sy -= 0.04f * fade;
-                break;
-            case PetEmotion::Frustrated:
-                y += h * 0.04f * fade;
-                sx += 0.06f * fade;
-                sy -= 0.06f * fade;
-                break;
-            case PetEmotion::Proud:
-                y -= std::fabs(std::sin(e * 7)) * h * 0.12f * lift * fade;
-                break;
-            case PetEmotion::Bliss:
-                rot += std::sin(e * 3) * 0.12f * fade;
-                y -= std::sin(e * 3) * h * 0.03f;
-                break;
-            case PetEmotion::Startled:
-                if (e < 0.1f) {
-                    sy -= 0.2f * e / 0.1f;
-                    sx += 0.14f * e / 0.1f;
-                } else {
-                    const float q = e - 0.1f;
-                    const float spring = std::exp(-q * 6) * std::cos(q * 18);
-                    sy += 0.22f * spring;
-                    sx -= 0.12f * spring;
-                    y -= h * 0.18f * lift *
-                         std::max(0.0f, std::sin(std::min(1.0f, q / 0.5f) *
-                                                 kPi));
-                }
-                break;
-            case PetEmotion::Giggle:
-                y -= std::fabs(std::sin(e * 22)) * h * 0.04f * fade;
-                rot += std::sin(e * 22) * 0.05f * fade;
-                break;
-            case PetEmotion::Yawn: {
-                const float k =
-                    std::sin(std::clamp(e / 1.4f, 0.0f, 1.0f) * kPi);
-                sy += 0.14f * k;
-                sx -= 0.08f * k;
-                break;
-            }
-            case PetEmotion::Sneeze:
-                if (e < 0.45f) {
-                    sy += 0.08f * e / 0.45f;
-                    y -= h * 0.03f * e / 0.45f;
-                } else if (e < 0.55f) {
-                    sy -= 0.2f;
-                    sx += 0.14f;
-                } else {
-                    const float q = e - 0.55f;
-                    sy += 0.12f * std::exp(-q * 6) * std::cos(q * 18);
-                }
-                break;
-            case PetEmotion::Curious:
-                rot += std::sin(std::clamp(e / 0.4f, 0.0f, 1.0f) * kPi / 2) *
-                       0.22f * fade;
-                break;
-            case PetEmotion::Sad:
-                y += h * 0.05f * fade;
-                break;
-            default:
-                break;
-        }
-    }
-    // The event playing: notified (squash, a spring jump, a flash of
-    // light), fed (a gulp), given water (her light rising), loved (pink, a
-    // flutter), made happy (a hop).
-    const float e = (float)(now - anim.eventAt);
-    if (anim.EventOn(now) && e >= 0 && !still) {
-        switch ((PetEvent)anim.event) {
-            case PetEvent::Notify:
-                if (e < 0.15f) {
-                    const float k = e / 0.15f;
-                    sy -= 0.2f * k;
-                    sx += 0.14f * k;
-                    y += h * 0.04f * k;
-                } else {
-                    const float k = e - 0.15f;
-                    const float spring = std::exp(-k * 5) * std::cos(k * 16);
-                    sy += 0.22f * spring;
-                    sx -= 0.12f * spring;
-                    y -= h * 0.22f * lift *
-                         std::max(0.0f, std::sin(std::min(1.0f, k / 0.55f) *
-                                                 kPi));
-                }
-                glow += 0.35f * std::exp(-e * 2.5f);
-                break;
-            case PetEvent::Eat:
-                if (e < 0.3f) {
-                    sx += 0.18f * e / 0.3f;
-                    sy -= 0.1f * e / 0.3f;
-                } else if (e < 0.7f) {
-                    const float k = std::sin((e - 0.3f) / 0.4f * kPi);
-                    sy += 0.14f * k;
-                    sx -= 0.08f * k;
-                }
-                break;
-            case PetEvent::Drink:
-                glow += 0.4f * std::sin(std::min(1.0f, e / 1.3f) * kPi);
-                break;
-            case PetEvent::Love:
-                color = PetMix(
-                    color, {1, 0.494f, 0.714f, 1},
-                    0.35f * std::sin(std::min(1.0f, e / 1.6f) * kPi));
-                y -= h * 0.03f * std::fabs(std::sin(e * 9));
-                break;
-            case PetEvent::Happy:
-                y -= h * 0.14f * lift *
-                     std::max(0.0f, std::sin(std::min(1.0f, e / 0.6f) * kPi));
-                break;
-            default:
-                break;
-        }
-    }
-    // Asking to play: two little hops.
-    const float plea = (float)(now - anim.pleadAt);
-    if (plea >= 0 && plea < 0.9f && !still) {
-        y -= h * 0.12f * lift * std::fabs(std::sin(plea / 0.45f * kPi));
-    }
-    // Petted: happy eyes and a small wiggle.
-    float happy = a.happy;
-    if (anim.stroke > 0) {
-        happy = std::max(happy, std::min(1.0f, anim.stroke * 2));
-        sx += 0.03f * (float)std::sin(t * 8) * anim.stroke;
-    }
-    happy = std::clamp(happy, 0.0f, 1.0f);
-    // Her acts: a hop, a turn, a stretch, a wiggle, a peek (down out of
-    // sight and back up).
-    if (full && anim.act) {
-        const float since = (float)(now - anim.actStart);
-        switch (anim.act) {
-            case kPetHop:
-                y -= h * 0.22f * lift *
-                     std::max(0.0f, std::sin(since / 0.8f * 2 * kPi));
-                break;
-            case kPetTurn:
-                rot += (float)PetEase(since / 1.1f) * 2 * kPi;
-                break;
-            case kPetStretch: {
-                const float k = std::sin(std::min(1.0f, since / 1.4f) * kPi);
-                sy += 0.14f * k;
-                sx -= 0.09f * k;
-                break;
-            }
-            case kPetShake: {
-                const float k =
-                    std::sin(since * 25) * std::max(0.0f, 1 - since);
-                sx += 0.1f * k;
-                sy -= 0.1f * k;
-                break;
-            }
-            case kPetPeek: {
-                const float k = since < 0.5f   ? (float)PetEase(since / 0.5f)
-                                : since < 1.4f ? 1.0f
-                                    : 1 - (float)PetEase((since - 1.4f) / 0.6f);
-                y += h * 0.4f * k;
-                sy -= 0.25f * k;
-                break;
-            }
-            default:
-                break;
-        }
-    }
-    const float r = r0 * a.size;
-    D2D1::Matrix3x2F base;
-    target->GetTransform(&base);
-    const D2D1::Matrix3x2F place =
-        D2D1::Matrix3x2F::Translation(center.x + anim.bodyX * h * 0.06f + x,
-                                      center.y + y + anim.bodyY * h * 0.035f) *
-        base;
-    target->SetTransform(place);
-    // Rings, behind the body.
-    for (const PetRing& ring : anim.rings) {
-        const float k = (float)((now - ring.at) / ring.life);
-        if (k < 0 || k >= 1) {
-            continue;
-        }
-        const D2D1_COLOR_F ringColor =
-            ring.water ? D2D1::ColorF(0.349f, 0.722f, 1) : color;
-        brush->SetColor(
-            PetAlpha(ringColor, (1 - k) * (ring.need ? 0.5f : 0.65f) * seen));
-        const float radius =
-            r * (1.05f + k * (style.leak ? 1.6f : 0.7f) * ring.width);
-        target->DrawEllipse(
-            {{0, 0}, radius, radius}, brush,
-            std::max(1.0f, h * 0.045f * ring.width * (1 - k * 0.6f)));
-    }
-    // The halo: her color, kept as a gradient (see PetPaint), sized and
-    // made as strong as her light now.
-    uint64_t colorKey = 0;
-    const D2D1_COLOR_F stepped = PetStepped(color, &colorKey);
-    {
-        const float haloRadius = r * (style.leak ? 2.3f : 1.55f);
-        const float inner = 0.3f / (style.leak ? 2.3f : 1.55f);
-        const D2D1_GRADIENT_STOP stops[] = {
-            {0, stepped},
-            {inner, stepped},
-            {inner + (1 - inner) * 0.5f, PetAlpha(stepped, 0.32f)},
-            {1, PetAlpha(stepped, 0)}};
-        if (ID2D1RadialGradientBrush* halo =
-                PetGradient(*paint, paint->halo, paint->haloKey,
-                            colorKey | (uint64_t)style.leak << 20, stops, 4)) {
-            halo->SetCenter({0, 0});
-            halo->SetGradientOriginOffset({0, 0});
-            halo->SetRadiusX(haloRadius);
-            halo->SetRadiusY(haloRadius);
-            halo->SetOpacity(std::clamp(0.5f * glow, 0.0f, 0.8f) * seen);
-            target->FillEllipse({{0, 0}, haloRadius, haloRadius}, halo);
-        }
-    }
-    // The body: lit from its top left (its hot spot as bright as her
-    // light, in steps), turned and squashed.
-    const D2D1::Matrix3x2F body = D2D1::Matrix3x2F::Scale(sx, sy) *
-                                  D2D1::Matrix3x2F::Rotation(rot * 180 / kPi) *
-                                  place;
-    target->SetTransform(body);
-    const D2D1_COLOR_F light = PetMix(stepped, {1, 1, 1, 1}, 0.62f);
-    {
-        const int hot = std::clamp(
-            (int)std::lround((0.55f + 0.45f * a.glow) * 16), 0, 16);
-        const D2D1_COLOR_F deep = PetMix(stepped, {0, 0, 0, 1}, 0.12f);
-        const D2D1_GRADIENT_STOP stops[] = {
-            {0, D2D1::ColorF(1, 1, 1, hot / 16.0f)},
-            {0.38f, PetAlpha(light, 1)},
-            {1, PetAlpha(deep, 1)}};
-        if (ID2D1RadialGradientBrush* core =
-                PetGradient(*paint, paint->core, paint->coreKey,
-                            colorKey | (uint64_t)hot << 24, stops, 3)) {
-            core->SetCenter({0, 0});
-            core->SetGradientOriginOffset({-r * 0.32f, -r * 0.38f});
-            core->SetRadiusX(r);
-            core->SetRadiusY(r);
-            core->SetOpacity(std::clamp(0.55f + 0.5f * glow, 0.45f, 1.0f) *
-                             seen);
-            target->FillEllipse({{0, 0}, r, r}, core);
-        }
-    }
-    // A thin bright rim on the lit side.
-    if (paint->rim) {
-        const float rim = r * 0.93f;
-        target->SetTransform(D2D1::Matrix3x2F::Scale(rim, rim) * body);
-        brush->SetColor(D2D1::ColorF(1, 1, 1, 0.25f * glow * seen));
-        target->DrawGeometry(paint->rim.get(), brush,
-                             std::max(0.6f, h * 0.02f) / rim, caps);
-        target->SetTransform(body);
-    }
-    // The eyes: one shape each that morphs (see PetEyePoints), leading the
-    // look; a glint while open enough.
-    const D2D1_COLOR_F ink = PetMix(color, {0.016f, 0.047f, 0.055f, 1}, 0.86f);
-    const float ex = r * 0.34f;
-    const float ey = -r * 0.04f;
-    const float ew = r * 0.21f;
-    const float eh = r * 0.54f;
-    const float blink = still ? 1 : anim.blink;
-    for (const float s : {-1.0f, 1.0f}) {
-        const PetEyeShape* eye = PetEyeFor(*paint, s, ew, eh, a, happy, blink);
-        if (!eye) {
-            continue;
-        }
-        target->SetTransform(
-            D2D1::Matrix3x2F::Rotation(s * a.squeeze * 0.42f * 180 / kPi) *
-            D2D1::Matrix3x2F::Translation(s * ex + anim.eyeX * r * 0.17f,
-                                          ey + anim.eyeY * r * 0.13f) *
-            body);
-        brush->SetColor(PetAlpha(ink, seen));
-        target->FillGeometry(eye->path.get(), brush);
-        if (eye->open > ew * 0.7f) {
-            brush->SetColor(D2D1::ColorF(
-                1, 1, 1,
-                std::clamp((eye->open - ew * 0.7f) / (ew * 0.5f), 0.0f, 1.0f) *
-                    0.85f * seen));
-            const float glint = ew * 0.19f;
-            target->FillEllipse(
-                {{-eye->half * 0.22f, eye->top + eye->open * 0.28f},
-                 glint,
-                 glint},
-                brush);
-        }
-    }
-    target->SetTransform(body);
-    // A tear catching the light now and then, when lonely or sad.
-    if (full && now - anim.tearAt < 1.6 &&
-        (mood == PetMood::Lonely ||
-         (feeling && anim.emotion == (int)PetEmotion::Sad))) {
-        const float k = (float)((now - anim.tearAt) / 1.6);
-        brush->SetColor(D2D1::ColorF(0.824f, 0.922f, 1, 0.9f * (1 - k) * seen));
-        target->FillEllipse({{-ex + anim.eyeX * r * 0.17f,
-                              ey + r * 0.25f + k * r * 0.55f},
-                             ew * 0.3f,
-                             ew * 0.42f},
-                            brush);
-    }
-    // Rosy cheeks when blissful, proud or giggling.
-    if (feeling && happy > 0.5f &&
-        (anim.emotion == (int)PetEmotion::Bliss ||
-         anim.emotion == (int)PetEmotion::Proud ||
-         anim.emotion == (int)PetEmotion::Giggle)) {
-        brush->SetColor(D2D1::ColorF(1, 0.51f, 0.588f, 0.35f * happy * seen));
-        for (const float s : {-1.0f, 1.0f}) {
-            target->FillEllipse({{s * r * 0.55f, r * 0.22f}, r * 0.13f,
-                                 r * 0.08f},
-                                brush);
-        }
-    }
-    target->SetTransform(place);
-    // Sparks, hearts and puffs, and the motes circling while it dances.
-    for (const PetSpark& spark : anim.sparks) {
-        const float k = (float)((now - spark.at) / spark.life);
-        if (k < 0 || k >= 1) {
-            continue;
-        }
-        const float d =
-            r * (1.1f + k * 1.7f * spark.speed * (style.leak ? 1 : 0.55f));
-        const float dot = std::max(0.8f, h * 0.03f * (1 - k * 0.5f));
-        brush->SetColor(
-            PetAlpha(PetMix(color, {1, 1, 1, 1}, 0.5f), (1 - k) * seen));
-        target->FillEllipse({{std::cos(spark.angle) * d,
-                              std::sin(spark.angle) * d},
-                             dot,
-                             dot},
-                            brush);
-    }
-    if (paint->heart) {
-        for (const PetHeart& heart : anim.hearts) {
-            const float k = (float)((now - heart.at) / heart.life);
-            if (k < 0 || k >= 1) {
-                continue;
-            }
-            const float size = h * 0.14f * (1 - k * 0.3f);
-            target->SetTransform(
-                D2D1::Matrix3x2F::Scale(size, size) *
-                D2D1::Matrix3x2F::Translation(
-                    heart.x * r + std::sin(k * 6) * r * 0.1f,
-                    -r * (1.1f + k * 2)) *
-                place);
-            brush->SetColor(D2D1::ColorF(1, 0.435f, 0.612f, (1 - k) * seen));
-            target->FillGeometry(paint->heart.get(), brush);
-        }
-        target->SetTransform(place);
-    }
-    for (const PetPuff& puff : anim.puffs) {
-        const float k = (float)((now - puff.at) / puff.life);
-        if (k < 0 || k >= 1) {
-            continue;
-        }
-        brush->SetColor(puff.steam
-                            ? D2D1::ColorF(1, 0.549f, 0.471f,
-                                           0.7f * (1 - k) * seen)
-                            : D2D1::ColorF(0.667f, 0.706f, 0.729f,
-                                           0.6f * (1 - k) * seen));
-        const float px = puff.x * r * 1.4f +
-                         (puff.steam ? (puff.x > 0 ? 1 : -1) * k * r * 0.8f
-                                     : 0);
-        const float py = -r * (1 + k * 1.3f);
-        const float big = r * (0.14f + k * 0.14f);
-        const float little = r * (0.1f + k * 0.1f);
-        target->FillEllipse({{px, py}, big, big}, brush);
-        target->FillEllipse({{px + r * 0.16f, py + r * 0.06f}, little, little},
-                            brush);
-    }
-    if (mood == PetMood::Music && anim.dance && full) {
-        const float dot = std::max(0.7f, h * 0.022f);
-        brush->SetColor(
-            PetAlpha(PetMix(color, {1, 1, 1, 1}, 0.4f), 0.7f * seen));
-        for (int i = 0; i < 3; i++) {
-            const double angle = t * 1.4 + i * 2.09;
-            target->FillEllipse({{(float)std::cos(angle) * r * 1.55f,
-                                  (float)std::sin(angle) * r * 1.55f * 0.5f},
-                                 dot,
-                                 dot},
-                                brush);
-        }
-    }
-    if (full) {
-        DrawPetStress(target, *paint, place, h, r, color, t, mood, style.leak,
-                      seen);
-    }
-    for (const PetPropShown& prop : anim.props) {
-        DrawPetProp(target, *paint, place, prop, now, h, r, color, seen);
-    }
-    target->SetTransform(base);
-    // Asleep: a z drifting up beside it (still, half way, without the full
-    // animations; none once resting).
-    if (mood == PetMood::Sleep && !anim.resting) {
-        const D2D1_COLOR_F pale = PetMix(color, {1, 1, 1, 1}, 0.6f);
-        for (int i = 0; i < (full ? 2 : 1); i++) {
-            const float k =
-                full ? (float)(std::fmod(t + i * 1.2, 2.4) / 2.4) : 0.5f;
-            const float size = h * (0.16f + 0.1f * k);
-            const float zx = center.x + h * 0.38f + k * h * 0.3f;
-            const float zy = center.y - h * 0.25f - k * h * 0.54f - size;
-            const float line = std::max(1.0f, h * 0.045f);
-            brush->SetColor(
-                PetAlpha(pale, std::sin(k * kPi) * 0.9f * seen));
-            target->DrawLine({zx, zy}, {zx + size, zy}, brush, line);
-            target->DrawLine({zx + size, zy}, {zx, zy + size}, brush, line);
-            target->DrawLine({zx, zy + size}, {zx + size, zy + size}, brush,
-                             line);
-        }
-    }
-}
-
-// Her light in the pill's own background (islandPetGlow): a soft wash of
-// her color around her that breathes with her light, and the color waves
-// going out from her through the pill (see PetAnim::Kick), drawn in the
-// pill's shape (`shape`, a notch's; else `rounded`) as much as `amount`.
-// Low enough for the pill's texts and icons to stay easy to read. How far
-// from her it reached comes back (0: nothing drawn): while a wave goes, as
-// far as it goes at its end, the same each frame (see Island::NotePetArea).
-float DrawPetWash(ID2D1RenderTarget* target,
-                  const PetAnim& anim,
-                  D2D1_POINT_2F center,
-                  float h,
-                  double now,
-                  const PetStyle& style,
-                  const D2D1_ROUNDED_RECT& rounded,
-                  ID2D1Geometry* shape,
-                  float amount) {
-    amount *= std::clamp(style.opacity, 0.0f, 1.0f);
-    PetPaint* paint = amount > 0.01f && h >= 4 ? PetPaintFor(target) : nullptr;
-    if (!paint) {
-        return 0;
-    }
-    auto fill = [&](ID2D1Brush* brush) {
-        if (shape) {
-            target->FillGeometry(shape, brush);
-        } else {
-            target->FillRoundedRectangle(rounded, brush);
-        }
-    };
-    uint64_t key = 0;
-    const D2D1_COLOR_F color =
-        PetStepped(PetShownColor(anim.look, style), &key);
-    float glow = anim.look.glow * anim.flick;
-    if (style.animationLevel < 2) {
-        glow *= 0.94f + 0.06f * (float)std::sin(now * 1.6);
-    }
-    const D2D1_GRADIENT_STOP washStops[] = {{0, color},
-                                            {0.5f, PetAlpha(color, 0.4f)},
-                                            {1, PetAlpha(color, 0)}};
-    float reach = 0;
-    if (ID2D1RadialGradientBrush* wash = PetGradient(
-            *paint, paint->wash, paint->washKey, key, washStops, 3)) {
-        const float radius = h * 1.7f;
-        wash->SetCenter(center);
-        wash->SetGradientOriginOffset({0, 0});
-        wash->SetRadiusX(radius);
-        wash->SetRadiusY(radius);
-        wash->SetOpacity(std::clamp(0.2f * glow, 0.0f, 0.28f) * amount);
-        fill(wash);
-        reach = radius;
-    }
-    if (anim.waves.empty()) {
-        return reach;
-    }
-    const D2D1_GRADIENT_STOP waveStops[] = {{0, PetAlpha(color, 0)},
-                                            {0.62f, PetAlpha(color, 0)},
-                                            {0.8f, color},
-                                            {1, PetAlpha(color, 0)}};
-    ID2D1RadialGradientBrush* wave = PetGradient(
-        *paint, paint->wave, paint->waveKey, key, waveStops, 4);
-    if (!wave) {
-        return reach;
-    }
-    wave->SetCenter(center);
-    wave->SetGradientOriginOffset({0, 0});
-    // (A wave grows from kWaveFrom to kWaveFrom + kWaveGrow times her
-    // height.)
-    constexpr float kWaveFrom = 0.6f;
-    constexpr float kWaveGrow = 3.6f;
-    for (const PetWave& one : anim.waves) {
-        const float k = (float)((now - one.at) / kPetWaveSeconds);
-        if (k < 0 || k >= 1) {
-            continue;
-        }
-        const float radius = h * (kWaveFrom + kWaveGrow * (float)PetEase(k));
-        wave->SetRadiusX(radius);
-        wave->SetRadiusY(radius);
-        wave->SetOpacity(0.32f * one.strength * (1 - k) * amount);
-        fill(wave);
-        reach = std::max(reach, h * (kWaveFrom + kWaveGrow));
-    }
-    return reach;
-}
-
-// What it asks for, in a small rounded bubble under it (the pet is at the
-// top of the screen) with its tail pointing up at it: fruit when hungry, a
-// drop when thirsty, a heart when lonely. It springs in and shows 3.5 s of
-// each `period` (see PetBubbleShown), `since` the need came.
-void DrawPetBubble(ID2D1RenderTarget* target,
-                   D2D1_POINT_2F petCenter,
-                   float h,
-                   PetNeed need,
-                   double now,
-                   double since,
-                   double period) {
-    const float out = PetBubbleShown(now - since, period);
-    PetPaint* paint = need != PetNeed::None && out > 0 && h >= 4
-                          ? PetPaintFor(target)
-                          : nullptr;
-    if (!paint) {
-        return;
-    }
-    ID2D1SolidColorBrush* brush = paint->brush.get();
-    const bool still = AnimationLevel() >= 2;
-    const double at =
-        std::fmod(std::fmod(now - since, period) + period, period);
-    const float e = std::min(1.0f, (float)(at / 0.5));
-    const float grow =
-        still ? 1.0f
-              : std::max(0.01f, 1 - std::exp(-e * 6) * std::cos(e * 11));
-    const float s = h * 0.62f;
-    const float wobble = still ? 0 : (float)std::sin(now * 2.2) * h * 0.02f;
-    const D2D1_POINT_2F tip{petCenter.x, petCenter.y + h * 0.5f + wobble};
-    D2D1::Matrix3x2F base;
-    target->GetTransform(&base);
-    // (Its shapes are a unit's: `unit` scales them to the bubble.)
-    const D2D1::Matrix3x2F bubble =
-        D2D1::Matrix3x2F::Translation(s * 0.25f, s * 0.82f) *
-        D2D1::Matrix3x2F::Scale(grow, grow) *
-        D2D1::Matrix3x2F::Translation(tip.x, tip.y) * base;
-    const D2D1::Matrix3x2F unit = D2D1::Matrix3x2F::Scale(s, s) * bubble;
-    target->SetTransform(bubble);
-    brush->SetColor(D2D1::ColorF(0.957f, 0.969f, 0.973f, out));
-    target->FillRoundedRectangle(
-        {{-s * 0.62f, -s * 0.5f, s * 0.62f, s * 0.5f}, s * 0.42f, s * 0.42f},
-        brush);
-    target->SetTransform(unit);
-    if (paint->tail) {
-        target->FillGeometry(paint->tail.get(), brush);
-    }
-    if (need == PetNeed::Hungry) {
-        brush->SetColor(D2D1::ColorF(1, 0.541f, 0.361f, out));
-        target->FillEllipse({{-0.12f, 0.04f}, 0.22f, 0.22f}, brush);
-        target->FillEllipse({{0.12f, 0.04f}, 0.22f, 0.22f}, brush);
-        if (paint->stem) {
-            brush->SetColor(D2D1::ColorF(0.31f, 0.749f, 0.424f, out));
-            target->DrawGeometry(paint->stem.get(), brush, 0.07f,
-                                 paint->caps.get());
-        }
-    } else if (need == PetNeed::Thirsty) {
-        if (paint->drop) {
-            brush->SetColor(D2D1::ColorF(0.349f, 0.722f, 1, out));
-            target->FillGeometry(paint->drop.get(), brush);
-        }
-    } else if (paint->heart) {
-        target->SetTransform(D2D1::Matrix3x2F::Scale(0.62f, 0.62f) *
-                             D2D1::Matrix3x2F::Translation(0, 0.02f) * unit);
-        brush->SetColor(D2D1::ColorF(1, 0.435f, 0.612f, out));
-        target->FillGeometry(paint->heart.get(), brush);
-    }
-    target->SetTransform(base);
-}
-
-// On the minimized line too (islandPetLine, under islandPet).
-bool PetOnLine() {
-    return g_settings.islandPet && g_settings.islandPetLine;
-}
-
-// The room on her small pill (islandPetRoom) as a share of the usual room
-// (see PetLineRect).
-float PetRoomShare() {
-    return std::clamp(g_settings.islandPetRoom, kPetRoomMin, kPetRoomMax) /
-           100.0f;
-}
-
-// Her size (islandPetSize) as a share of her item's height.
-float PetSizeShare() {
-    return std::clamp(g_settings.islandPetSize, kPetSizeMin, kPetSizeMax) /
-           100.0f;
-}
-
-// The pet on the line: as wide as it is, with the room around it (her
-// size in both, see PetSizeShare).
-float PetContent(float scale) {
-    return std::round(kPetLineSize * 1.05f * scale * PetSizeShare());
-}
-float PetHeight(float scale) {
-    return std::round(kPetLineSize * scale * PetSizeShare());
-}
-
-// Her center on the hidden island's line moved away from the screen's edge
-// by islandPetLineShift (pixels at 100%, towards it below 0), as it is at
-// 0, and kept inside the island's window (`window`): along x upright (the
-// edge on the left when `edgeAtStart`), along y otherwise (on top).
-D2D1_POINT_2F LinePetPlace(D2D1_POINT_2F center,
-                           float scale,
-                           SIZE window,
-                           bool upright,
-                           bool edgeAtStart) {
-    const int shift = std::clamp(g_settings.islandPetLineShift,
-                                 kPetLineShiftMin, kPetLineShiftMax);
-    if (shift == 0) {
-        return center;
-    }
-    const float by = std::round(shift * scale) * (edgeAtStart ? 1 : -1);
-    const float half = PetHeight(scale) / 2;
-    auto inside = [half](float at, LONG size) {
-        return std::clamp(at, half, std::max(half, (float)size - half));
-    };
-    return upright
-               ? D2D1_POINT_2F{inside(center.x + by, window.cx), center.y}
-               : D2D1_POINT_2F{center.x, inside(center.y + by, window.cy)};
-}
-
-// Alone on the line: centered on it, against its edge (`edgeY`, the
-// window's top or bottom) and as far past it as it's thick, like
-// MusicLineRect; `content` is the pet with what's playing beside it.
-D2D1_RECT_F PetLineRect(float centerX,
-                        float edgeY,
-                        float content,
-                        float scale) {
-    const float width = content + std::round(20 * scale * PetRoomShare());
-    const float thin =
-        std::round(kPetThickness * scale * std::max(1.0f, PetSizeShare()));
-    return {centerX - width / 2, edgeY - thin, centerX + width / 2,
-            edgeY + thin};
-}
-
-// The same against a screen's side (the upright island): `edgeX` is the
-// window's left or right, `content` the pet's height.
-D2D1_RECT_F PetSideRect(float edgeX,
-                        float centerY,
-                        float content,
-                        float scale) {
-    const float length = content + std::round(16 * scale * PetRoomShare());
-    const float thin = std::round(kPetSideThickness * scale *
-                                  std::max(1.0f, PetSizeShare()));
-    return {edgeX - thin, centerY - length / 2, edgeX + thin,
-            centerY + length / 2};
-}
 // The next line of a song's lyrics (see Island::StepLyrics).
 constexpr UINT_PTR kLyricsTimerId = 54;
 // What's new's notice, a moment after the island starts (see
@@ -22294,8 +17734,8 @@ class LayeredCanvas {
 
     // Starts drawing on a canvas of `size`, cleared. `part` 1 or 2: a
     // second window drawn by the same target (its pictures are this
-    // target's), with a bitmap of its own (see Island::RenderPlacedBanner,
-    // Island::RenderPetWindow). With `changed`: only that rectangle of the
+    // target's), with a bitmap of its own (see Island::RenderPlacedBanner).
+    // With `changed`: only that rectangle of the
     // picture changed since the one last put on the window, which the
     // bitmap still has (the same size and bitmap): the canvas then ends at
     // its right and bottom (the window's coordinates stay, so nothing drawn
@@ -24500,7 +19940,7 @@ void DrawViceNeon(ID2D1RenderTarget* target,
     const float coreFrom = std::round(stripeWidth / 3);
     const float coreTo = coreFrom + std::max(1.0f, std::round(scale));
     const D2D1_COLOR_F core =
-        PetMix(ViceColor(neon[1], 1), D2D1::ColorF(1, 1, 1), 0.7f);
+        MixColors(ViceColor(neon[1], 1), D2D1::ColorF(1, 1, 1), 0.7f);
     const float glowAlpha = std::min(
         0.6f, (0.16f + (0.07f + 0.07f * breath) * real) * strength);
     // (Along the whole shape: a notch's curves reach past `rect`.)
@@ -25024,9 +20464,6 @@ class Panel {
         return m_hoverFades.Get(key, on, start);
     }
     double m_lastIdleFrame = 0;
-    // The interval of those frames (see m_idleMotion): 30 a second, or what
-    // the panel's contents ask (a game being played, see PetPanel).
-    double m_idleFrameSeconds = kIdleFrameSeconds;
 
     winrt::com_ptr<IDWriteTextFormat> MakeFormat(
         PCWSTR family,
@@ -25416,10 +20853,7 @@ void Panel::OpenWindowed(float size, PCWSTR title) {
 void Panel::Destroy() {
     OnDestroy();
     m_captionLogo = nullptr;
-    // (Faísca's paints for its targets let go with them, the Vice theme's
-    // neon's too.)
-    ForgetPetPaint(m_windowTarget.get());
-    ForgetPetPaint(m_canvas.target.get());
+    // (The Vice theme's neon for its targets let go with them.)
     m_viceNeon = {};
     m_windowTarget = nullptr;
     m_windowBrush = nullptr;
@@ -25724,7 +21158,7 @@ bool Panel::Animate(double dt) {
             const bool idle = m_idleMotion && !hoverFading && !g_themeChanging;
             const double now = NowSeconds();
             if (!WindowFrameDue(now, m_lastIdleFrame,
-                                idle ? m_idleFrameSeconds
+                                idle ? kIdleFrameSeconds
                                      : kWindowFrameSeconds)) {
                 return true;
             }
@@ -25775,7 +21209,7 @@ bool Panel::Animate(double dt) {
         if (m_idleMotion && !sideways && !downwards && !width && !height &&
             !center && !scrolled && !g_themeChanging) {
             const double now = NowSeconds();
-            if (now - m_lastIdleFrame < m_idleFrameSeconds) {
+            if (now - m_lastIdleFrame < kIdleFrameSeconds) {
                 return true;
             }
             m_lastIdleFrame = now;
@@ -29601,291 +25035,6 @@ void DrawInstagramLogo(ID2D1RenderTarget* target,
     target->FillEllipse(
         {{middle.x + size * 0.25f, middle.y - size * 0.25f}, dot, dot}, brush);
 }
-
-////////////////////////////////////////////////////////////////////////////////
-// Her sound packs (kPetSoundPacks), downloaded when an event's source is set
-// to one: a thread of its own gets each <key>.wav it hasn't yet, one after the
-// other, into the mod's storage ("sound-packs", like the icon packs'), the
-// progress told for the settings. A file the server doesn't have or that
-// isn't a sound is a failure (tried again on the next click). The events
-// whose file isn't there play the island's.
-
-enum class PetPackState { Idle, Downloading, Failed };
-struct PetPackStatus {
-    PetPackState state = PetPackState::Idle;
-    int done = 0;
-    int total = 0;
-};
-SRWLOCK g_petPackLock = SRWLOCK_INIT;
-PetPackStatus g_petPacks[kPetSoundPackCount];
-std::vector<int> g_petPackJobs;
-HANDLE g_petPackThread = nullptr;
-bool g_petPackAlive = false;
-std::atomic<bool> g_petPackStop{false};
-HttpsCancel g_petPackCancel;
-// A pack's file is a short sound.
-constexpr size_t kPetPackFileMost = 4 * 1024 * 1024;
-
-// A pack's folder, made if it isn't there (empty if it can't be).
-std::wstring PetSoundPackFolderMade(int pack) {
-    return MadePackFolder(PetSoundPackFolder(pack));
-}
-
-void PetPackTell(int pack, PetPackState state, int done, int total) {
-    AcquireSRWLockExclusive(&g_petPackLock);
-    g_petPacks[pack] = {state, done, total};
-    ReleaseSRWLockExclusive(&g_petPackLock);
-    TellIconsRead();
-}
-
-// Whether a downloaded file of a pack is the one reviewed: its SHA-256 is
-// the pack's for that event.
-bool PetPackFileChecked(int pack, int sound, const std::vector<BYTE>& data) {
-    UCHAR hash[32];
-    if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0,
-                                   (PUCHAR)data.data(), (ULONG)data.size(),
-                                   hash, sizeof(hash)))) {
-        return false;
-    }
-    char hex[65];
-    for (int i = 0; i < 32; i++) {
-        sprintf_s(hex + i * 2, 3, "%02x", hash[i]);
-    }
-    return memcmp(hex, kPetSoundPacks[pack].hashes + sound * 64, 64) == 0;
-}
-
-// The pack's files not on this computer yet, put in its folder one by one,
-// the count told as it goes; false if one couldn't be, a file the server
-// doesn't have or that isn't the one reviewed too (a pack has all of them:
-// the whole pack missing, a wrong version, is a failure tried again later,
-// never remembered as "none"). The ones before are kept: the next time, only
-// the rest.
-bool DownloadPetSoundPack(int pack) {
-    const std::wstring folder = PetSoundPackFolderMade(pack);
-    std::vector<int> missing;
-    for (int i = 0; i < kPetSounds && !folder.empty(); i++) {
-        const std::wstring path =
-            folder + L"\\" + kPetSoundInfo[i].key + L".wav";
-        if (GetFileAttributes(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-            missing.push_back(i);
-        }
-    }
-    if (folder.empty()) {
-        PetPackTell(pack, PetPackState::Failed, 0, 0);
-        return false;
-    }
-    if (missing.empty()) {
-        PetPackTell(pack, PetPackState::Idle, 0, 0);
-        return true;
-    }
-    const int total = (int)missing.size();
-    PetPackTell(pack, PetPackState::Downloading, 0, total);
-    for (int n = 0; n < total; n++) {
-        const PCWSTR key = kPetSoundInfo[missing[n]].key;
-        const std::wstring path = folder + L"\\" + key;
-        std::vector<BYTE> data;
-        DWORD answer = 0;
-        bool ok = HttpsGet(std::wstring(kPetSoundPacks[pack].url) + key +
-                               L".wav",
-                           &data, kPetPackFileMost, 5000, &g_petPackStop,
-                           &g_petPackCancel, &answer);
-        if (!ok && !g_petPackStop) {
-            IslandLog(L"Sound pack %s: %s not downloaded (%u)",
-                      kPetSoundPacks[pack].folder, key, answer);
-        }
-        PetPcm check;
-        if (ok && !PetPackFileChecked(pack, missing[n], data)) {
-            IslandLog(L"Sound pack %s: %s isn't the file reviewed",
-                      kPetSoundPacks[pack].folder, key);
-            ok = false;
-        }
-        if (!ok || !PetDecodeWav(data.data(), data.size(), &check)) {
-            PetPackTell(pack, PetPackState::Failed, n, total);
-            return false;
-        }
-        // (Whole, or not there.)
-        if (!SaveWhole(path + L".wav", data.data(), data.size())) {
-            PetPackTell(pack, PetPackState::Failed, n, total);
-            return false;
-        }
-        PetPackTell(pack, PetPackState::Downloading, n + 1, total);
-    }
-    PetPackTell(pack, PetPackState::Idle, total, total);
-    return true;
-}
-
-DWORD WINAPI PetPackThreadProc(LPVOID) {
-    for (;;) {
-        int pack = -1;
-        AcquireSRWLockExclusive(&g_petPackLock);
-        if (!g_petPackJobs.empty() && !g_petPackStop) {
-            pack = g_petPackJobs.front();
-            g_petPackJobs.erase(g_petPackJobs.begin());
-        } else {
-            g_petPackAlive = false;
-        }
-        ReleaseSRWLockExclusive(&g_petPackLock);
-        if (pack < 0) {
-            break;
-        }
-        const bool downloaded = DownloadPetSoundPack(pack);
-        // (What was cached while its files were missing is made again, also
-        // the files a download that stopped partway got.)
-        PetCacheForget(kPetSourcePack + pack);
-        if (!downloaded && !g_petPackStop) {
-            IslandLog(L"Sound pack %s couldn't be downloaded",
-                      kPetSoundPacks[pack].folder);
-        }
-    }
-    return 0;
-}
-
-// A pack asked for (the island's thread): its missing files downloaded on the
-// pack thread, started if it isn't running. Asked again, it tries again.
-void RequestPetSoundPack(int pack) {
-    if (pack < 0 || pack >= kPetSoundPackCount || g_petPackStop) {
-        return;
-    }
-    AcquireSRWLockExclusive(&g_petPackLock);
-    if (g_petPacks[pack].state == PetPackState::Downloading ||
-        std::find(g_petPackJobs.begin(), g_petPackJobs.end(), pack) !=
-            g_petPackJobs.end()) {
-        ReleaseSRWLockExclusive(&g_petPackLock);
-        return;
-    }
-    g_petPackJobs.push_back(pack);
-    g_petPacks[pack].state = PetPackState::Downloading;
-    if (!g_petPackAlive) {
-        // (Made with the lock held, so StopPetSounds waits for this one.)
-        if (g_petPackThread) {
-            CloseHandle(g_petPackThread);
-        }
-        g_petPackThread =
-            CreateThread(nullptr, 0, PetPackThreadProc, nullptr, 0, nullptr);
-        g_petPackAlive = g_petPackThread != nullptr;
-        if (!g_petPackAlive) {
-            g_petPackJobs.clear();
-            g_petPacks[pack].state = PetPackState::Failed;
-        }
-    }
-    ReleaseSRWLockExclusive(&g_petPackLock);
-}
-
-PetPackStatus PetSoundPackStatus(int pack) {
-    PetPackStatus status;
-    if (pack >= 0 && pack < kPetSoundPackCount) {
-        AcquireSRWLockShared(&g_petPackLock);
-        status = g_petPacks[pack];
-        ReleaseSRWLockShared(&g_petPackLock);
-    }
-    return status;
-}
-
-// Whether a pack is downloading (the settings keep drawing the count).
-bool PetSoundPackDownloading() {
-    for (int pack = 0; pack < kPetSoundPackCount; pack++) {
-        if (PetSoundPackStatus(pack).state == PetPackState::Downloading) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The island ending: her sounds stopped (the audio and loader threads) and
-// a download under way closed at once, all waited for.
-void StopPetSounds() {
-    g_petPackStop = true;
-    CancelHttps(&g_petPackCancel);
-    AcquireSRWLockExclusive(&g_petPackLock);
-    const HANDLE thread = g_petPackThread;
-    ReleaseSRWLockExclusive(&g_petPackLock);
-    if (thread) {
-        WaitForSingleObject(thread, INFINITE);
-    }
-    AcquireSRWLockExclusive(&g_petPackLock);
-    if (g_petPackThread) {
-        CloseHandle(g_petPackThread);
-        g_petPackThread = nullptr;
-    }
-    g_petPackAlive = false;
-    g_petPackJobs.clear();
-    for (PetPackStatus& status : g_petPacks) {
-        status = {};
-    }
-    ReleaseSRWLockExclusive(&g_petPackLock);
-    // (Ready for the next island: a new version's, or the same one again.)
-    ResetHttpsCancel(&g_petPackCancel);
-    g_petPackStop = false;
-    StopPetAudio();
-}
-
-// The list kept in the profile (islandPetSoundList), every island drawn again
-// with the same sounds.
-void SetPetSoundList(const std::wstring& text) {
-    if (text == g_settings.islandPetSoundList) {
-        return;
-    }
-    g_settings.islandPetSoundList = text;
-    StoreProfileString(L"islandPetSoundList", text.c_str());
-    PetSoundRefresh();
-}
-
-// The list as the current profile has it, read again when its text changes
-// and after a backup is restored (g_petSoundsRead).
-PetSoundList g_petSounds;
-std::wstring g_petSoundsText;
-bool g_petSoundsRead = false;
-
-const PetSoundList& CurrentPetSounds() {
-    if (!g_petSoundsRead || g_petSoundsText != g_settings.islandPetSoundList) {
-        g_petSoundsRead = true;
-        g_petSoundsText = g_settings.islandPetSoundList;
-        g_petSounds = DecodePetSoundList(g_petSoundsText);
-    }
-    return g_petSounds;
-}
-
-// What an event's source says in its card: the island's own, a pack (and how
-// its download goes), or the file's name.
-std::wstring PetSoundSourceText(const PetSoundSlot& slot) {
-    if (slot.source == kPetSourceFile) {
-        const size_t slash = slot.path.rfind(L'\\');
-        return slash == std::wstring::npos ? slot.path
-                                           : slot.path.substr(slash + 1);
-    }
-    if (slot.source >= kPetSourcePack) {
-        const int pack = slot.source - kPetSourcePack;
-        const PetPackStatus status = PetSoundPackStatus(pack);
-        std::wstring text = kPetSoundPacks[pack].name;
-        if (status.state == PetPackState::Downloading) {
-            text += L" · " + std::wstring(Tr(L"Downloading", L"Baixando")) +
-                    L" " + std::to_wstring(status.done) + L"/" +
-                    std::to_wstring(status.total);
-        } else if (status.state == PetPackState::Failed) {
-            text += L" · " +
-                    std::wstring(Tr(L"Couldn't download it: click to try again",
-                                    L"Não deu para baixar: clique para tentar "
-                                    L"de novo"));
-        }
-        return text;
-    }
-    return std::wstring();
-}
-
-// The settings' cards for the events: how tall (DIPs), and how many side by
-// side (up to four, each at least about 200 DIPs wide).
-constexpr float kPetSoundCard = 50;
-size_t PetSoundsColumns(float width, float scale) {
-    return width >= std::round(860 * scale)   ? 4
-           : width >= std::round(640 * scale) ? 3
-           : width >= std::round(420 * scale) ? 2
-                                              : 1;
-}
-// The three sources a card offers, as icons: the island's own sound, the
-// pack, a file of yours.
-constexpr int kPetSoundChoices = 3;
-constexpr WCHAR kPetSoundChoiceGlyphs[kPetSoundChoices] = {0xE767, 0xE753,
-                                                           0xE8B7};
 
 // The islands' thread ending: the icons' thread stopped (a download under
 // way closed at once) and waited for, then the pictures and what was made
@@ -36665,46 +31814,9 @@ enum class IslandPref {
     BarAutoHide,
     GlazeWorkspaces,
     GlazeHideEmpty,
-    Pet,
-    PetLine,
     LiveActivities,
     ActivityNotices,
     ActivityCards,
-    // Faísca's color, own color, personality, busy limit and size (see
-    // kChoicePetColor, kChoicePetPersonality, kSliderPetBusy,
-    // kSliderPetSize).
-    PetColor,
-    PetOwnColor,
-    PetPersonality,
-    PetBusyLimit,
-    PetSize,
-    PetMoodColor,
-    PetFollow,
-    PetDance,
-    PetReacts,
-    PetLeak,
-    // How fast Faísca asks (see kChoicePetCarePace).
-    PetCarePace,
-    PetCare,
-    PetGames,
-    // Faísca's volume (see kSliderPetSoundVolume).
-    PetSoundVolume,
-    PetSounds,
-    PetGlow,
-    PetReactAll,
-    // PetReactNotify to PetReactReminder stay together (PetReactionPref).
-    PetReactNotify,
-    PetReactFiles,
-    PetReactDownload,
-    PetReactScreenshot,
-    PetReactVolume,
-    PetReactUsb,
-    PetReactCharger,
-    PetReactWifiDown,
-    PetReactWifiUp,
-    PetReactSong,
-    PetReactPomodoro,
-    PetReactReminder,
     NumLock,
     UsageCpuTemp,
     MediaPanelVolume,
@@ -36714,7 +31826,6 @@ enum class IslandPref {
     TaskDates,
     CalendarTasks,
     CopyCodes,
-    PetAskPlay,
     AiCustom,
     // The Vice theme's colors, own color and real neon (see
     // kChoiceViceColors, islandViceFlow).
@@ -36750,15 +31861,10 @@ enum class IslandPref {
     BrightnessStep,
     // The right click opening Windows' page (islandActionPages).
     ActionPages,
-    // The room on Faísca's small pill (islandPetRoom, kSliderPetRoom).
-    PetRoom,
     // What the pill shows of the AI agents' limits (islandAiPillLimit,
     // islandAiPillShows, chosen on their own rows, see kChoiceAiPillLimit).
     AiPillLimit,
     AiPillShows,
-    // Faísca's place on the hidden island (islandPetLineShift,
-    // kSliderPetLineShift).
-    PetLineShift,
 };
 
 struct IslandPrefInfo {
@@ -37271,10 +32377,6 @@ const IslandPrefInfo kIslandPrefs[] = {
      L"GlazeWM: its workspaces on the pill (a click switches)", L"GlazeWM: as áreas de trabalho na pílula (um clique troca)"},
     {IslandPref::GlazeHideEmpty, L"islandGlazeHideEmpty", kGlyphKomorebiLayout,
      L"GlazeWM: hide the workspaces without windows", L"GlazeWM: esconder as áreas de trabalho sem janelas"},
-    {IslandPref::Pet, L"islandPet", kGlyphPet,
-     L"Faísca, a pet on the island", L"Faísca, um bichinho na ilha"},
-    {IslandPref::PetLine, L"islandPetLine", kGlyphPet,
-     L"Also on the minimized line", L"Também na linha minimizada"},
     {IslandPref::LiveActivities, L"islandLiveActivities", 0xE916,
      L"Live activities like the iPhone's", L"Atividades ao vivo, como no iPhone"},
     {IslandPref::ActivityNotices, L"islandActivityNotices", 0xEA8F,
@@ -37282,65 +32384,6 @@ const IslandPrefInfo kIslandPrefs[] = {
     {IslandPref::ActivityCards, L"islandActivityCards", 0xE7B3,
      L"Expanded card when the mouse rests on a live item",
      L"Cartão expandido ao parar o mouse num item ao vivo"},
-    {IslandPref::PetColor, L"islandPetColor", 0xE790,
-     L"Her color", L"A cor dela"},
-    {IslandPref::PetOwnColor, L"islandPetOwnColor", 0xE790,
-     L"Her own color", L"A cor própria dela"},
-    {IslandPref::PetPersonality, L"islandPetPersonality", 0xE76E,
-     L"Personality", L"Personalidade"},
-    {IslandPref::PetBusyLimit, L"islandPetBusyLimit", 0xE9D9,
-     L"Working hard from", L"Trabalhando pesado a partir de"},
-    {IslandPref::PetSize, L"islandPetSize", 0xE740, L"Her size",
-     L"O tamanho dela"},
-    {IslandPref::PetMoodColor, L"islandPetMoodColor", 0xE790,
-     L"Her color changes with the mood", L"A cor muda com o humor"},
-    {IslandPref::PetFollow, L"islandPetFollow", 0xE8B0,
-     L"Her eyes follow the mouse", L"Os olhos seguem o mouse"},
-    {IslandPref::PetDance, L"islandPetDance", 0xE8D6,
-     L"Dances with the music", L"Dança com a música"},
-    {IslandPref::PetReacts, L"islandPetReacts", 0xE9D9,
-     L"Reacts to what the PC is doing", L"Reage ao que o PC está fazendo"},
-    {IslandPref::PetLeak, L"islandPetLeak", 0xE9A6,
-     L"Glow and hops can leave the island", L"Brilho e pulos podem sair da ilha"},
-    {IslandPref::PetCarePace, L"islandPetCarePace", 0xEB52,
-     L"Care pace", L"Ritmo dos cuidados"},
-    {IslandPref::PetCare, L"islandPetCare", 0xEB52,
-     L"Take care of Faísca", L"Cuidar da Faísca"},
-    {IslandPref::PetGames, L"islandPetGames", 0xE7FC,
-     L"Games in her panel", L"Joguinhos no painel dela"},
-    {IslandPref::PetSoundVolume, L"islandPetSoundVolume", 0xE767,
-     L"Her volume", L"O volume dela"},
-    {IslandPref::PetSounds, L"islandPetSounds", 0xE767,
-     L"She makes sounds", L"Ela faz sons"},
-    {IslandPref::PetGlow, L"islandPetGlow", 0xE706,
-     L"The pill glows with her", L"A pílula brilha com ela"},
-    {IslandPref::PetReactAll, L"islandPetReactAll", 0xE71D,
-     L"All reactions", L"Todas as reações"},
-    {IslandPref::PetReactNotify, L"islandPetReactNotify", 0xEA8F,
-     L"A new notification", L"Uma notificação nova"},
-    {IslandPref::PetReactFiles, L"islandPetReactFiles", 0xE8C8,
-     L"Copying or moving files", L"Copiando ou movendo arquivos"},
-    {IslandPref::PetReactDownload, L"islandPetReactDownload", 0xE896,
-     L"A download finished", L"Um download terminou"},
-    {IslandPref::PetReactScreenshot, L"islandPetReactScreenshot", 0xE722,
-     L"A screenshot", L"Um print de tela"},
-    {IslandPref::PetReactVolume, L"islandPetReactVolume", 0xE767,
-     L"The volume changed", L"O volume mudou"},
-    {IslandPref::PetReactUsb, L"islandPetReactUsb", 0xE88E,
-     L"A USB device plugged in", L"Um dispositivo USB conectado"},
-    {IslandPref::PetReactCharger, L"islandPetReactCharger", 0xE83E,
-     L"The charger plugged in", L"O carregador conectado"},
-    {IslandPref::PetReactWifiDown, L"islandPetReactWifiDown", 0xEB5E,
-     L"Wi-Fi lost", L"O Wi-Fi caiu"},
-    {IslandPref::PetReactWifiUp, L"islandPetReactWifiUp", 0xE701,
-     L"Wi-Fi back", L"O Wi-Fi voltou"},
-    {IslandPref::PetReactSong, L"islandPetReactSong", 0xE8D6,
-     L"The song changed", L"A música mudou"},
-    {IslandPref::PetReactPomodoro, L"islandPetReactPomodoro", 0xE916,
-     L"A Pomodoro ended", L"Um Pomodoro acabou"},
-    {IslandPref::PetReactReminder, L"islandPetReactReminder", 0xE787,
-     L"A reminder, an alarm or a timer ending",
-     L"Um lembrete, alarme ou timer acabando"},
     {IslandPref::NumLock, L"islandNumLock", 0xE765,
      L"Num Lock bubble", L"Aviso do Num Lock"},
     {IslandPref::UsageCpuTemp, L"usageCpuTemp", 0xE9CA,
@@ -37359,8 +32402,6 @@ const IslandPrefInfo kIslandPrefs[] = {
      L"Tasks with a date in the calendar", L"Tarefas com data no calendário"},
     {IslandPref::CopyCodes, L"islandCopyCodes", 0xE8C8,
      L"Copy verification codes", L"Copiar códigos de verificação"},
-    {IslandPref::PetAskPlay, L"islandPetAskPlay", 0xE7FC,
-     L"She asks to play when bored", L"Ela pede para brincar quando entediada"},
     {IslandPref::AiCustom, L"islandAiCustom", kGlyphAiUsage,
      L"Custom (JSON file)", L"Personalizado (arquivo JSON)"},
     {IslandPref::ViceColors, L"islandViceColors", 0xE790, L"Neon colors",
@@ -37399,14 +32440,10 @@ const IslandPrefInfo kIslandPrefs[] = {
     {IslandPref::ActionPages, L"islandActionPages", 0xE8A7,
      L"Right click opens Windows' page",
      L"Clique direito abre a página do Windows"},
-    {IslandPref::PetRoom, L"islandPetRoom", 0xE740,
-     L"Room on her small pill", L"Espaço na pílula pequena dela"},
     {IslandPref::AiPillLimit, L"islandAiPillLimit", kGlyphAiUsage,
      L"AI limits on the pill", L"Limites de IA na pílula"},
     {IslandPref::AiPillShows, L"islandAiPillShows", kGlyphAiUsage,
      L"Each AI limit shows", L"Cada limite de IA mostra"},
-    {IslandPref::PetLineShift, L"islandPetLineShift", 0xE74B,
-     L"Her height on the hidden island", L"Altura dela na ilha escondida"},
 };
 
 // The groups of items on the pill, which can be put in another order in the
@@ -37489,9 +32526,6 @@ enum class PillGroup {
     // GlazeWM's workspaces on this monitor, a dot each (#7116; after
     // komorebi's layout in the order, see GroupBefore).
     GlazeWorkspaces,
-    // Faísca, the pet (after the clock in the order, see GroupBefore;
-    // the last of the 64 groups the per-app masks allow).
-    Pet,
     Count
 };
 constexpr int kPillGroups = (int)PillGroup::Count;
@@ -37711,7 +32745,6 @@ const PillGroupInfo kPillGroupInfo[kPillGroups] = {
     {0xE8FD, L"Win+X menu", L"Menu Win+X"},
     {kGlyphLauncher, L"Apps (launcher)", L"Apps (lançador)"},
     {kGlyphKomorebiLayout, L"GlazeWM's workspaces", L"Áreas do GlazeWM"},
-    {kGlyphPet, L"Faísca", L"Faísca"},
 };
 
 // Whether any of the processor (use and temperature), memory, video
@@ -38022,7 +33055,6 @@ constexpr PillGroupPrefInfo kGroupPrefs[] = {
     {PillGroup::Shelf, IslandPref::Shelf},
     {PillGroup::Launcher, IslandPref::Launcher},
     {PillGroup::GlazeWorkspaces, IslandPref::GlazeWorkspaces},
-    {PillGroup::Pet, IslandPref::Pet},
 };
 
 // The option that shows a group, or -1 for the ones always there.
@@ -38069,9 +33101,6 @@ int GroupBefore(PillGroup group, int index) {
     }
     if (group == PillGroup::GlazeWorkspaces) {
         return (int)PillGroup::KomorebiLayout;
-    }
-    if (group == PillGroup::Pet) {
-        return (int)PillGroup::Clock;
     }
     if (group == PillGroup::Shelf) {
         return (int)PillGroup::Folders;
@@ -38296,7 +33325,6 @@ uint8_t DefaultNotchSide(PillGroup group) {
         case PillGroup::Clock:
         case PillGroup::Bell:
         case PillGroup::Media:
-        case PillGroup::Pet:
             return 1;
         case PillGroup::Apps:
         case PillGroup::Usage:
@@ -38574,14 +33602,6 @@ constexpr int kVizLookMax = 200;
 constexpr int kVizLookDefault = 100;
 constexpr int kVizLookStep = 10;
 
-// A reaction's own switch: shown only with "All reactions" off (see
-// ControlPanel::Layout, PetReactionOn).
-bool PetReactionPref(IslandPref pref) {
-    // (The enum's contiguous block, see PetReactNotify.)
-    return pref >= IslandPref::PetReactNotify &&
-           pref <= IslandPref::PetReactReminder;
-}
-
 // The settings view's sections (see ControlPanel::SettingEntry), in their
 // tabs' order (see SettingSectionTab).
 enum SettingSection {
@@ -38612,9 +33632,6 @@ enum SettingSection {
     kSectionClock,
     kSectionNotifications,
     kSectionBanners,
-    // Faísca, the pet: all her options (the care package adds its rows
-    // here too, see the rows after kChoicePetPersonality).
-    kSectionPet,
     kSectionMonitors,
     // The pages about the mod (see SettingKind::Dock), and the setup
     // assistant (see SettingKind::Setup).
@@ -38631,8 +33648,7 @@ enum SettingSection {
 // the look; the icons; the animations; the system's items
 // (with the loading bar); the desktop's; the apps and tools; the control
 // center's buttons; the tray icons; what's playing; the clock; the
-// notifications; the banners; Faísca, the pet; the monitors (with two or
-// more); and the
+// notifications; the banners; the monitors (with two or more); and the
 // pages about the mod: the dock (set up in Windhawk), about, the setup
 // assistant, what's new, and the logs.
 enum SettingTab {
@@ -38652,7 +33668,6 @@ enum SettingTab {
     kTabClock,
     kTabNotifications,
     kTabBanners,
-    kTabPet,
     kTabMonitors,
     kTabDock,
     kTabAbout,
@@ -38675,7 +33690,7 @@ int SettingSectionTab(int section) {
         kTabIcons,         kTabAnimations, kTabSystem,
         kTabSystem,        kTabDesktop,  kTabTools,   kTabControlCenter,
         kTabTray,          kTabMedia,    kTabClock,   kTabNotifications,
-        kTabBanners,       kTabPet,      kTabMonitors, kTabDock,
+        kTabBanners,       kTabMonitors, kTabDock,
         kTabAbout,         kTabSetup,    kTabWhatsNew, kTabLogs};
     return kTabs[std::clamp(section, 0, kSectionCount - 1)];
 }
@@ -38684,7 +33699,7 @@ WCHAR SettingTabGlyph(int tab) {
     static constexpr WCHAR kGlyphs[kTabCount] = {
         0xE713, 0xE8A1, 0xE81E, 0xED1A, 0xE771, 0xE91B, 0xE9E9,
         0xE770, 0xE7C4, 0xEC7A, kGlyphControlCenter, 0xE712, 0xE8D6, 0xE823,
-        0xEA8F, 0xE8BD, kGlyphPet, 0xE7F4, 0xE75B, 0xE946, 0xE82F, 0xE789,
+        0xEA8F, 0xE8BD, 0xE7F4, 0xE75B, 0xE946, 0xE82F, 0xE789,
         0xE9F9};
     return kGlyphs[std::clamp(tab, 0, kTabCount - 1)];
 }
@@ -38796,12 +33811,6 @@ enum ChoiceId {
     kChoiceSetupTheme,
     // The charging battery's color (see islandBatteryChargeColor).
     kChoiceBatteryChargeColor,
-    // Faísca's color and personality (see islandPetColor,
-    // islandPetPersonality).
-    kChoicePetColor,
-    kChoicePetPersonality,
-    // How fast Faísca asks with her care on (see islandPetCarePace).
-    kChoicePetCarePace,
     // The Vice theme's colors (see islandViceColors).
     kChoiceViceColors,
     // The brightness a wheel notch makes (islandBrightnessStep).
@@ -38824,11 +33833,10 @@ int FillChoiceKind(int id) {
 }
 
 // The choices whose buttons show a dot of their color: the fill's, the
-// visualizer's, the charging battery's, Faísca's and the Vice theme's.
+// visualizer's, the charging battery's and the Vice theme's.
 bool ChoiceHasDots(int id) {
     return FillChoiceKind(id) >= 0 || id == kChoiceVisualizerColor ||
-           id == kChoiceBatteryChargeColor || id == kChoicePetColor ||
-           id == kChoiceViceColors;
+           id == kChoiceBatteryChargeColor || id == kChoiceViceColors;
 }
 
 int MonitorCount();
@@ -38908,8 +33916,6 @@ int ChoiceCount(int id) {
         case kChoiceTrayStyle:
         case kChoiceIconFolder:
         case kChoiceBatteryRing:
-        case kChoicePetPersonality:
-        case kChoicePetCarePace:
         case kChoiceHideWhen:
         case kChoiceBarSide:
         case kChoiceFillStyle:
@@ -38946,8 +33952,6 @@ int ChoiceCount(int id) {
             return kIconPacks;
         case kChoiceMediaStyle:
             return kMediaStyles;
-        case kChoicePetColor:
-            return kPetColorChoices;
         case kChoiceViceColors:
             return kViceColorChoices;
         case kChoiceTheme:
@@ -39198,18 +34202,6 @@ std::wstring ChoiceOption(int id, int index) {
                    : index == 1 ? Tr(L"Left", L"Esquerda")
                    : index == 2 ? Tr(L"Center", L"Centro")
                                 : Tr(L"Right", L"Direita");
-        case kChoicePetColor:
-            return index == 0   ? Tr(L"Cyan", L"Ciano")
-                   : index == 1 ? Tr(L"Blue", L"Azul")
-                   : index == 2 ? Tr(L"Violet", L"Violeta")
-                   : index == 3 ? Tr(L"Pink", L"Rosa")
-                   : index == 4 ? Tr(L"Coral", L"Coral")
-                   : index == 5 ? Tr(L"Amber", L"Âmbar")
-                   : index == 6 ? Tr(L"Green", L"Verde")
-                   : index == 7 ? Tr(L"White", L"Branca")
-                   : index == kPetColorAccent
-                       ? Tr(L"Windows accent", L"Destaque do Windows")
-                       : Tr(L"Customize…", L"Personalizar…");
         case kChoiceTheme:
             return ThemeName(index);
         case kChoiceViceColors:
@@ -39219,14 +34211,6 @@ std::wstring ChoiceOption(int id, int index) {
                    : index == 3 ? Tr(L"Toxic", L"Tóxico")
                    : index == 4 ? Tr(L"Inferno", L"Inferno")
                                 : Tr(L"Customize…", L"Personalizar…");
-        case kChoicePetPersonality:
-            return index == 0   ? Tr(L"Calm", L"Calma")
-                   : index == 1 ? Tr(L"Normal", L"Normal")
-                                : Tr(L"Lively", L"Animada");
-        case kChoicePetCarePace:
-            return index == 0   ? Tr(L"Calm", L"Calmo")
-                   : index == 1 ? Tr(L"Normal", L"Normal")
-                                : Tr(L"Attentive", L"Atento");
         case kChoiceLineClick:
             return index == 0 ? Tr(L"With the mouse", L"Com o mouse")
                               : Tr(L"With a click", L"Com um clique");
@@ -39386,16 +34370,10 @@ int ChoiceValue(int id) {
             return g_settings.islandMediaStyle;
         case kChoiceBarAlign:
             return g_settings.islandBarAlign;
-        case kChoicePetColor:
-            return g_settings.islandPetColor;
         case kChoiceViceColors:
             return g_settings.islandViceColors;
         case kChoiceTheme:
             return g_themeIndex;
-        case kChoicePetPersonality:
-            return g_settings.islandPetPersonality;
-        case kChoicePetCarePace:
-            return g_settings.islandPetCarePace;
         case kChoiceLineClick:
             return g_settings.islandLineClick;
         case kChoiceLineFade:
@@ -39544,13 +34522,8 @@ bool ChoiceDisabled(int id) {
                     g_settings.islandBarCorners &&
                     OrderHasSeparator(g_pillOrder)) ||
                    BarHasThreeParts(g_pillOrder, g_settings.islandBarCorners);
-        case kChoicePetColor:
-        case kChoicePetPersonality:
-            return !g_settings.islandPet;
         case kChoiceViceColors:
             return !ViceThemeOn();
-        case kChoicePetCarePace:
-            return !g_settings.islandPet || !g_settings.islandPetCare;
         case kChoiceBarSide:
             return !g_settings.islandBar;
         // (Not drawn over the Liquid Glass, nor on a bar always see-through:
@@ -39698,7 +34671,6 @@ void RestartIslandSoon();
 void SetTextLanguage(int choice);
 void SetIconFolder(std::wstring folder);
 void SetUiFont(int which, std::wstring family);
-void SetPetName(std::wstring name);
 void SetIconFile(WCHAR glyph, const std::wstring& path);
 void SetIconColor(WCHAR glyph, int color);
 // A custom color chosen (see CustomColor): kept, and the custom colors
@@ -39711,25 +34683,15 @@ void SetCustomColor(int color, int value);
 // playing title's width, 12 the pill's height, 13 its corners, 14 the room at
 // its ends, 15 the edge around, 16 the glass's blur, 17 the tray grid's
 // columns, 18 the visualizer's sensitivity, 19 the texts' size).
-constexpr int kIslandSliderCount = 32;
-// (An improvement's slider, see m35lib.add_slider.)
-constexpr int kSliderPetRoom = 30;
-// Faísca's place on the hidden island (islandPetLineShift, px).
-constexpr int kSliderPetLineShift = 31;
+constexpr int kIslandSliderCount = 27;
 // The media sliders: the pill's media buttons' size and the media
 // panel's (%, see kMediaBigMin).
 constexpr int kSliderMediaButtons = 23;
 constexpr int kSliderMediaPanel = 24;
-// Faísca's busy limit (islandPetBusyLimit, %).
-constexpr int kSliderPetBusy = 25;
-// Faísca's size (islandPetSize, %).
-constexpr int kSliderPetSize = 27;
 // Vice's neon: its speed and strength (islandViceSpeed, islandViceStrength,
 // %).
-constexpr int kSliderViceSpeed = 28;
-constexpr int kSliderViceStrength = 29;
-// Faísca's volume (islandPetSoundVolume, %).
-constexpr int kSliderPetSoundVolume = 26;
+constexpr int kSliderViceSpeed = 25;
+constexpr int kSliderViceStrength = 26;
 int IslandSliderValue(int slider);
 
 // How many tray icons the open list shows before it scrolls (see
@@ -39755,7 +34717,7 @@ void LoadTrayListSetting() {
 // The look's numbers chosen with the island's sliders: where each is kept
 // and lives, its slider (its range and default: kIslandSliders) and what
 // follows a change. In the order a profile keeps them (see CaptureProfile).
-// (Faísca's and Vice's sliders are options, see SetIslandSlider; the
+// (Vice's sliders are options, see SetIslandSlider; the
 // animations' speed is SetAnimationChoice's.)
 enum class LookEffect {
     // Every island laid out again (once at the end, putting a profile back).
@@ -41510,7 +36472,6 @@ class ControlPanel : public Panel {
     void OnClose() override {
         // (A name being typed: kept, as a click elsewhere keeps it.)
         EndProfileEdit(true);
-        EndPetNameEdit(true);
         StartShortcutRecording(false);
         // (A list or a bubble open: shut, not open again next time.)
         m_dropOpen = false;
@@ -41606,7 +36567,6 @@ class ControlPanel : public Panel {
         AppItemChip,     // An app's icon to show or hide (see m_appItemChips).
         LyricsAppChip,   // An app's lyrics on or off (its LyricsApps index).
         VizAppChip,      // An app chosen for the visualizer (VizApps).
-        PetAppChip,      // An app she dances to (PetMusicApps).
         // The profiles (index: the profile's position; on another island
         // than the main one, its count for the main one's settings), the
         // "+" beside their title, and the one being edited.
@@ -41614,13 +36574,7 @@ class ControlPanel : public Panel {
         ProfileAdd,
         ProfileEditButton,
         ProfileName,
-        PetName,
-        // Faísca's sounds (index: the event): its switch, its play button
-        // and where its sound comes from.
-        PetSoundSwitch,
-        PetSoundPlay,
         // One of a card's source icons (index: the card * 4 + the icon).
-        PetSoundChoice,
         ProfileUpdate,
         ProfileDelete,
         ProfileDone,
@@ -41869,25 +36823,12 @@ class ControlPanel : public Panel {
     // sensitivity and bars without it.
     static bool SliderDisabled(int slider) {
         // (The media sliders come before the visualizer's below.)
-        if (slider == kSliderPetBusy) {
-            return !g_settings.islandPet || !g_settings.islandPetReacts;
-        }
-        if (slider == kSliderPetSize) {
-            return !g_settings.islandPet;
-        }
-        if (slider == kSliderPetRoom || slider == kSliderPetLineShift) {
-            return !PetOnLine();
-        }
         // (The speed with the animated neon only.)
         if (slider == kSliderViceSpeed) {
             return !ViceThemeOn() || !g_settings.islandViceFlow;
         }
         if (slider == kSliderViceStrength) {
             return !ViceThemeOn();
-        }
-        if (slider == kSliderPetSoundVolume) {
-            return !g_settings.islandPet ||
-                   !g_settings.islandPetSounds;
         }
         if (slider == kSliderMediaButtons) {
             return !g_mediaButtonsInPill;
@@ -42060,8 +37001,8 @@ class ControlPanel : public Panel {
                         const D2D1_RECT_F& rect,
                         float radius,
                         float alpha);
-    // A card that turns something on or off (an app of LyricsApps, a sound
-    // of PetSounds): in a layer with `alpha` under 1 (the one returned, for
+    // A card that turns something on or off (an app of LyricsApps):
+    // in a layer with `alpha` under 1 (the one returned, for
     // the caller's PopLayer), lit under the mouse (`lit`), tinted and
     // ringed in the accent as it's on (`on`).
     winrt::com_ptr<ID2D1Layer> PushSwitchCard(ID2D1RenderTarget* target,
@@ -42499,10 +37440,6 @@ class ControlPanel : public Panel {
         LyricsApps,
         // The minimize shortcut's keys (see m_shortcutChips).
         Shortcut,
-        // Faísca's name, typed in its box (see m_petNameField).
-        PetName,
-        // Faísca's sounds, a card for each event (see m_petSoundCards).
-        PetSounds,
         // The pages about the mod: the dock's options (in Windhawk), about
         // (the version, the author's pages), and the logs (copied or saved;
         // 1: the text itself); what's new (each version's notes, its
@@ -42642,8 +37579,6 @@ class ControlPanel : public Panel {
         {kDisabledChoice + kChoiceFillColor, IslandPref::DownloadFill},
         {kDisabledChoice + kChoiceFillCopyColor, IslandPref::DownloadFill},
         {kDisabledChoice + kChoiceFillChargeColor, IslandPref::ChargeFill},
-        {kDisabledChoice + kChoicePetColor, IslandPref::Pet},
-        {kDisabledChoice + kChoicePetPersonality, IslandPref::Pet},
         {kDisabledChoice + kChoiceBatteryChargeColor, IslandPref::Battery},
         {kDisabledChoice + kChoiceLyricsSize, IslandPref::Lyrics},
         {kDisabledChoice + kChoiceLyricsColor, IslandPref::Lyrics},
@@ -42652,7 +37587,6 @@ class ControlPanel : public Panel {
         {kDisabledChoice + kChoiceRecycleMinSize, IslandPref::RecycleBin},
         {kDisabledSlider + 5, IslandPref::AutoHide},
         {kDisabledSlider + 16, IslandPref::LiquidGlass},
-        {kDisabledSlider + kSliderPetSize, IslandPref::Pet},
         {kDisabledSlider + kSliderMediaButtons, IslandPref::MediaButtons},
         {kDisabledSlider + 18, IslandPref::Visualizer},
         {kDisabledSlider + 20, IslandPref::Visualizer},
@@ -42699,35 +37633,11 @@ class ControlPanel : public Panel {
         {(int)IslandPref::MediaWheelReverse, IslandPref::MediaWheel},
         {(int)IslandPref::BannerClickOutside, IslandPref::Banner},
         {(int)IslandPref::GlazeHideEmpty, IslandPref::GlazeWorkspaces},
-        {(int)IslandPref::PetLine, IslandPref::Pet},
         {(int)IslandPref::ActivityNotices, IslandPref::LiveActivities},
         {(int)IslandPref::ActivityCards, IslandPref::LiveActivities},
-        {(int)IslandPref::PetMoodColor, IslandPref::Pet},
-        {(int)IslandPref::PetFollow, IslandPref::Pet},
-        {(int)IslandPref::PetDance, IslandPref::Pet},
-        {(int)IslandPref::PetReacts, IslandPref::Pet},
-        {(int)IslandPref::PetLeak, IslandPref::Pet},
-        {(int)IslandPref::PetCare, IslandPref::Pet},
-        {(int)IslandPref::PetGames, IslandPref::Pet},
-        {(int)IslandPref::PetSounds, IslandPref::Pet},
-        {(int)IslandPref::PetGlow, IslandPref::Pet},
-        {(int)IslandPref::PetReactAll, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactNotify, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactFiles, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactDownload, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactScreenshot, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactVolume, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactUsb, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactCharger, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactWifiDown, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactWifiUp, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactSong, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactPomodoro, IslandPref::PetReacts},
-        {(int)IslandPref::PetReactReminder, IslandPref::PetReacts},
         {(int)IslandPref::TimerFill, IslandPref::Timer},
         {(int)IslandPref::TimerFillOnly, IslandPref::TimerFill},
         {(int)IslandPref::CalendarTasks, IslandPref::TaskDates},
-        {(int)IslandPref::PetAskPlay, IslandPref::PetCare},
         {(int)IslandPref::AiClaude, IslandPref::AiUsage},
         {(int)IslandPref::AiCodex, IslandPref::AiUsage},
         {(int)IslandPref::AiCustom, IslandPref::AiUsage},
@@ -43007,32 +37917,6 @@ class ControlPanel : public Panel {
     int m_profileEdit = -1;
     std::wstring m_profileName;
     TextEdit m_profileNameEdit;
-    // Faísca's name being typed (islandPetName), and its box.
-    bool m_petNameTyping = false;
-    std::wstring m_petNameText;
-    TextEdit m_petNameEdit;
-    D2D1_RECT_F m_petNameField{};
-    void StartPetNameEdit();
-    void EndPetNameEdit(bool keep);
-    // Faísca's sounds (SettingKind::PetSounds): each event's card and the
-    // parts in it, and what the last file chosen said.
-    std::array<D2D1_RECT_F, kPetSounds> m_petSoundCards{};
-    std::array<D2D1_RECT_F, kPetSounds> m_petSoundSwitches{};
-    std::array<D2D1_RECT_F, kPetSounds> m_petSoundPlays{};
-    std::array<D2D1_RECT_F, kPetSounds> m_petSoundSources{};
-    // (Its three source icons, and the room for what the source is.)
-    std::array<std::array<D2D1_RECT_F, kPetSoundChoices>, kPetSounds>
-        m_petSoundChoices{};
-    std::array<D2D1_RECT_F, kPetSounds> m_petSoundCaptions{};
-    std::wstring m_petSoundNote;
-    // What each source bar says, and the one it said before (it slides
-    // out as the new one comes in).
-    std::array<std::wstring, kPetSounds> m_petSoundText;
-    std::array<std::wstring, kPetSounds> m_petSoundOld;
-    std::array<unsigned long long, kPetSounds> m_petSoundIdentity{};
-    std::array<unsigned, kPetSounds> m_petSoundEpoch{};
-    void StartPetSoundFileDialog(int sound);
-    void SetPetSoundSource(int sound, int choice);
     std::wstring m_aiCustomStatus;
     void StartAiCustomFileDialog();
     bool m_profileTyping = false;
@@ -43120,22 +38004,16 @@ class ControlPanel : public Panel {
     std::vector<D2D1_RECT_F> m_lyricsAppChips;
     // The same for "Apps that bring the visualizer" (see VizApps).
     std::vector<D2D1_RECT_F> m_vizAppChips;
-    // And for "Apps she dances to" (see PetMusicApps).
-    std::vector<D2D1_RECT_F> m_petAppChips;
-    // A list's cards, and what a click on one is (0 lyrics, 1 visualizer,
-    // 2 the pet's).
+    // A list's cards, and what a click on one is (0 lyrics, 1
+    // visualizer).
     std::vector<D2D1_RECT_F>& AppChips(int list) {
-        return list == 2 ? m_petAppChips
-                         : list == 1 ? m_vizAppChips : m_lyricsAppChips;
+        return list == 1 ? m_vizAppChips : m_lyricsAppChips;
     }
     const std::vector<D2D1_RECT_F>& AppChips(int list) const {
-        return list == 2 ? m_petAppChips
-                         : list == 1 ? m_vizAppChips : m_lyricsAppChips;
+        return list == 1 ? m_vizAppChips : m_lyricsAppChips;
     }
     static Part AppChipPart(int list) {
-        return list == 2   ? Part::PetAppChip
-               : list == 1 ? Part::VizAppChip
-                           : Part::LyricsAppChip;
+        return list == 1 ? Part::VizAppChip : Part::LyricsAppChip;
     }
     // The Icons tab's cells (see SettingKind::Icons): an icon's (its kIcons
     // index), and its "x" when it has a picture of its own.
@@ -46846,7 +41724,7 @@ void PowerPanel::Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush) {
     // capitals.
     const float vice = m_vice ? ViceAmount() : 0;
     auto pinkish = [&](float alpha) {
-        return PetMix(Fg(alpha), ViceColor(g_theme.neon[1], alpha), vice);
+        return MixColors(Fg(alpha), ViceColor(g_theme.neon[1], alpha), vice);
     };
     auto cased = [&](PCWSTR text) {
         return m_vice ? CapitalsOf(text) : std::wstring(text);
@@ -46855,7 +41733,7 @@ void PowerPanel::Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush) {
         // A thin line along its top edge in a light tint of the neon's start
         // (the panel's shape cuts it at the corners), "PAUSED", "VICE /
         // SYSTEM" in the neon's middle color and a divider.
-        brush->SetColor(PetMix(ViceColor(g_theme.neon[0], 0.9f * vice),
+        brush->SetColor(MixColors(ViceColor(g_theme.neon[0], 0.9f * vice),
                                D2D1::ColorF(1, 1, 1), 0.35f));
         target->FillRectangle(
             {-width, 0, width * 2, std::max(1.0f, 1.5f * s)}, brush);
@@ -54701,8 +49579,8 @@ void SaveAppSwitches(PCWSTR name, const std::vector<LyricsApp>& apps) {
     SetUserStringValue(name, text.c_str());
 }
 
-// The settings' lists of apps: the lyrics' apps, the visualizer's and the
-// pet's music apps (their indexes in g_appSwitches), each with the name it is
+// The settings' lists of apps: the lyrics' apps and the visualizer's
+// (their indexes in g_appSwitches), each with the name it is
 // stored under, read once (when first asked for) and again after a backup is
 // restored (`read` back to false).
 struct AppSwitchList {
@@ -54712,9 +49590,7 @@ struct AppSwitchList {
 };
 constexpr int kLyricsAppList = 0;
 constexpr int kVizAppList = 1;
-constexpr int kPetAppList = 2;
-AppSwitchList g_appSwitches[3] = {
-    {L"lyricsApps"}, {L"vizApps"}, {L"petMusicApps"}};
+AppSwitchList g_appSwitches[2] = {{L"lyricsApps"}, {L"vizApps"}};
 
 std::vector<LyricsApp>& AppSwitchesOf(int list) {
     AppSwitchList& switches = g_appSwitches[list];
@@ -54746,30 +49622,7 @@ bool VizAppsChosen() {
                        [](const LyricsApp& app) { return !app.off; });
 }
 
-// The apps whose music makes Faísca dance and react to songs: the ones seen
-// playing, each chosen or not (`off`: not chosen, as an app comes). Unlike
-// the visualizer's list, none chosen means no music for her at all. This
-// account's, read again after a backup is restored.
-std::vector<LyricsApp>& PetMusicApps() {
-    return AppSwitchesOf(kPetAppList);
-}
-
-// Whether `appId` is in `apps` and chosen (the ID as the media controls say
-// it, any case).
-bool PetMusicAppChosen(const std::vector<LyricsApp>& apps,
-                       const std::wstring& appId) {
-    return !appId.empty() &&
-           std::any_of(apps.begin(), apps.end(), [&](const LyricsApp& app) {
-               return !app.off &&
-                      _wcsicmp(app.appId.c_str(), appId.c_str()) == 0;
-           });
-}
-
-bool PetMusicAppOn(const std::wstring& appId) {
-    return PetMusicAppChosen(PetMusicApps(), appId);
-}
-
-// An app heard playing: listed in `apps` (the visualizer's, the pet's), not
+// An app heard playing: listed in `apps` (the visualizer's), not
 // chosen. One listed already under another ID ("Spotify.exe" heard,
 // Spotify's packaged ID from the media controls) isn't listed again. A full
 // list lets the oldest one not chosen go. True if it's new there (the
@@ -54805,8 +49658,8 @@ bool NoteAppSwitch(std::vector<LyricsApp>& apps, const std::wstring& appId) {
     return true;
 }
 
-// An app heard playing, for a settings' list (the visualizer's, see VizApps,
-// or hers, see PetMusicApps): listed and kept (see NoteAppSwitch).
+// An app heard playing, for a settings' list (the visualizer's, see VizApps):
+// listed and kept (see NoteAppSwitch).
 bool NoteAppSwitchOf(int list, const std::wstring& appId) {
     if (!NoteAppSwitch(AppSwitchesOf(list), appId)) {
         return false;
@@ -67428,8 +62281,6 @@ struct FolderPickJob {
     bool picture = false;
     // Windows' icons saved into `path` (see IconSaveThreadProc): how many.
     int saved = 0;
-    // A sound file instead (an event's of Faísca's, `purpose`).
-    bool sound = false;
     // A JSON file instead (custom AI usage).
     bool json = false;
 };
@@ -67452,7 +62303,7 @@ DWORD WINAPI FolderPickThreadProc(LPVOID parameter) {
         dialog->GetOptions(&options);
         dialog->SetOptions(
             options | FOS_FORCEFILESYSTEM |
-            (job->picture || job->sound || job->json ? 0 : FOS_PICKFOLDERS));
+            (job->picture || job->json ? 0 : FOS_PICKFOLDERS));
         if (job->picture) {
             // (A custom AI service's: the pictures LoadAppIcon shows as they
             // are, an icon or a program's; an icon's of the island: what
@@ -67463,12 +62314,6 @@ DWORD WINAPI FolderPickThreadProc(LPVOID parameter) {
                      ? L"*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.ico;*.exe"
                      : L"*.png;*.svg;*.ico;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;"
                        L"*.tiff"}};
-            dialog->SetFileTypes(ARRAYSIZE(filters), filters);
-        }
-        if (job->sound) {
-            const COMDLG_FILTERSPEC filters[] = {
-                {Tr(L"Sound files", L"Arquivos de som"),
-                 L"*.wav;*.mp3;*.m4a;*.aac;*.wma;*.flac"}};
             dialog->SetFileTypes(ARRAYSIZE(filters), filters);
         }
         if (job->json) {
@@ -67495,7 +62340,7 @@ HANDLE StartAiCustomFileThread(HWND panel, int purpose, bool picture) {
         panel,
         picture ? Tr(L"Pictures", L"Imagens")
                 : Tr(L"Choose a JSON file", L"Escolha um arquivo JSON"),
-        purpose, {}, picture, 0, false, !picture};
+        purpose, {}, picture, 0, !picture};
     HANDLE thread =
         CreateThread(nullptr, 0, FolderPickThreadProc, job, 0, nullptr);
     if (!thread) {
@@ -68147,10 +62992,6 @@ void ReleaseShareWindow() {
     }
 }
 
-// A file moved out of the shelf or the folders panel by dragging: Faísca
-// hears it ("File moved"; Windows' copy dialog can't tell a move).
-void PetHearsFileMove();
-
 // The shelf's item clicked: its files, each with its thumbnail (or its
 // type's icon), its name and its folder; one dragged out goes into the app
 // it's dropped on (copied or moved as chosen for the folders' panel, or as
@@ -68638,7 +63479,6 @@ class ShelfPanel : public Panel {
              GetFileAttributes(path.c_str()) == INVALID_FILE_ATTRIBUTES)) {
             RemoveFromShelf(path);
             AfterChange();
-            PetHearsFileMove();
         }
     }
 
@@ -70038,7 +64878,6 @@ class FoldersPanel : public EditingPanel, public DropTarget::Receiver {
         if (effect == DROPEFFECT_MOVE ||
             (choice == 2 && IsLocalDrivePath(m_dragOut) &&
              GetFileAttributes(m_dragOut.c_str()) == INVALID_FILE_ATTRIBUTES)) {
-            PetHearsFileMove();
         }
         m_dragOut.clear();
     }
@@ -73544,3014 +68383,6 @@ void SaveMonitorProfile(const std::wstring& device, int id);
 // The banner's window at a point of the screen (see RenderPlacedBanner).
 constexpr WCHAR kBannerClassName[] = L"WindhawkMacIslandDockBanner";
 
-// Faisca's games (petgames): five small games the pet's panel hosts. This is
-// an engine: no window, no settings. The host gives it a stage on its render
-// target, the mouse and the keys, and the pet's look through a callback; it
-// gives back what happened (fruit eaten, a pair found...) and the records.
-// The rules and sizes are in DIPs (the host's scale is applied on drawing).
-enum class PetGameId { Fruit, Rhythm, Clouds, Memory, Reflex, Count };
-constexpr int kPetGames = (int)PetGameId::Count;
-// What a round did to the pet. The host turns them into the pet's reactions
-// (and, with care on, Ate and Drank into food and water). Happy is only a
-// little cheer (a hit, a bounce): it never feeds her.
-// Hurt: a rock or a bolt caught, a wrong click (the stage shakes). Sad: a
-// fruit or a drop fell, a pair did not match.
-enum class PetGameEvent { Ate, Drank, Happy, Love, Hurt, Sad };
-// How the pet looks inside a game (the host's own pet draws it).
-enum class PetGamePose { Idle, Focus };
-// One kept result. `value`: points, metres, milliseconds (the memory's time,
-// the reflex's average); `date` as the island writes short dates; `extra`: a
-// short note ("12 moves").
-struct PetGameRecord {
-    double value = 0;
-    std::wstring date;
-    std::wstring extra;
-};
-using PetGameRecords = std::array<std::vector<PetGameRecord>, kPetGames>;
-// Draws the host's pet at `center` (DIPs of the stage), `h` high, looking
-// towards (lookX, lookY) (each -1 to 1). The target's transform is the
-// stage's at that moment.
-using PetGameDrawPet = void (*)(void* host,
-                                ID2D1RenderTarget* target,
-                                D2D1_POINT_2F center,
-                                float h,
-                                float lookX,
-                                float lookY,
-                                PetGamePose pose);
-// What Draw needs from the host.
-struct PetGameCanvas {
-    ID2D1RenderTarget* target = nullptr;
-    // Any solid brush of the host's: its color and opacity are set here.
-    ID2D1SolidColorBrush* brush = nullptr;
-    // The stage on the target, in pixels (its size is what Resize was told).
-    D2D1_RECT_F area{};
-    PetGameDrawPet drawPet = nullptr;
-    void* host = nullptr;
-};
-
-constexpr size_t kPetGameTop = 5;
-constexpr int kPetRhythmBeats = 32;
-constexpr double kPetRhythmBpm = 100;
-constexpr double kPetRhythmPerfect = 0.06;
-constexpr double kPetRhythmGood = 0.16;
-constexpr float kPetCloudGravity = 1150;
-constexpr float kPetCloudJump = 560;
-// The falling games' rules move in steps of this many seconds of real time
-// (see PetGames::Step), the same at any frame rate.
-constexpr double kPetGameStep = 1.0 / 240;
-constexpr int kPetMemoryCards = 12;
-constexpr int kPetReflexRounds = 5;
-constexpr int kPetReflexPenaltyMs = 300;
-constexpr int kPetReflexMissedMs = 1200;
-// A click on the "game over" screen counts only after this long (a click
-// meant for the game must not start the next round).
-constexpr double kPetGameOverGuard = 0.6;
-// A title or end screen comes in over this long (its name springs up); it
-// goes over the second; a hit shakes the stage this long; the memory's
-// cards are dealt a gap apart, each coming up over the deal time.
-constexpr double kPetGameScreenSeconds = 0.45;
-constexpr double kPetGameAwaySeconds = 0.22;
-constexpr double kPetGameShakeSeconds = 0.35;
-constexpr double kPetGameDealGap = 0.04;
-constexpr double kPetGameDealSeconds = 0.35;
-
-// Lower is better for the time and the reaction; higher for the rest.
-bool PetGameLowerIsBetter(PetGameId id) {
-    return id == PetGameId::Memory || id == PetGameId::Reflex;
-}
-
-// Puts `record` in a game's top list (after the ones it ties with), cut to
-// the best kPetGameTop. Returns whether it beats the best one so far (the
-// first result of a game is a record).
-bool PetGameAddRecord(std::vector<PetGameRecord>& list,
-                      const PetGameRecord& record,
-                      bool lowerIsBetter) {
-    const bool best =
-        list.empty() || (lowerIsBetter ? record.value < list.front().value
-                                       : record.value > list.front().value);
-    const auto place = std::upper_bound(
-        list.begin(), list.end(), record,
-        [lowerIsBetter](const PetGameRecord& a, const PetGameRecord& b) {
-            return lowerIsBetter ? a.value < b.value : a.value > b.value;
-        });
-    list.insert(place, record);
-    if (list.size() > kPetGameTop) {
-        list.resize(kPetGameTop);
-    }
-    return best;
-}
-
-// A result as written: "23 pts", "41 m", "38.4 s", "412 ms".
-std::wstring PetGameFormatValue(PetGameId id, double value) {
-    switch (id) {
-        case PetGameId::Fruit:
-        case PetGameId::Rhythm:
-            return std::to_wstring(std::llround(value)) + L" " +
-                   Tr(L"pts", L"pts");
-        case PetGameId::Clouds:
-            return std::to_wstring(std::llround(value)) + L" m";
-        case PetGameId::Memory: {
-            const long long tenths = std::llround(value / 100);
-            return std::to_wstring(tenths / 10) + L"." +
-                   std::to_wstring(tenths % 10) + L" s";
-        }
-        default:
-            return std::to_wstring(std::llround(value)) + L" ms";
-    }
-}
-
-// Today's date, short, as the island writes dates (for a record).
-std::wstring PetGameToday() {
-    SYSTEMTIME time;
-    GetLocalTime(&time);
-    return DateText(time, nullptr, DATE_SHORTDATE);
-}
-
-PCWSTR PetGameName(PetGameId id) {
-    switch (id) {
-        case PetGameId::Fruit:
-            return Tr(L"Fruit rain", L"Chuva de frutas");
-        case PetGameId::Rhythm:
-            return Tr(L"On the beat", L"No ritmo");
-        case PetGameId::Clouds:
-            return Tr(L"Cloud jump", L"Pulo nas nuvens");
-        case PetGameId::Memory:
-            return Tr(L"Island memory", L"Memória da ilha");
-        case PetGameId::Reflex:
-            return Tr(L"Reflex", L"Reflexo");
-        default:
-            return L"";
-    }
-}
-
-// The rules in a few lines (for the host to show beside the stage).
-PCWSTR PetGameHelp(PetGameId id) {
-    switch (id) {
-        case PetGameId::Fruit:
-            return Tr(L"Move the mouse (or the arrows) to catch fruit and "
-                      L"drops: they feed her and quench her thirst. Letting "
-                      L"one fall costs a life, and so does catching a rock "
-                      L"or a bolt. Three lives.",
-                      L"Mexa o mouse (ou as setas) para pegar frutas e "
-                      L"gotas: elas alimentam e matam a sede dela. Deixar "
-                      L"uma cair custa uma vida, e pegar uma pedra ou um "
-                      L"raio também. Três vidas.");
-        case PetGameId::Rhythm:
-            return Tr(L"Click (or press Space) when the ring reaches her. The "
-                      L"beat follows the music that is playing, or is steady "
-                      L"without it. 32 beats, and hits in a row are worth "
-                      L"more.",
-                      L"Clique (ou aperte espaço) quando o anel encostar "
-                      L"nela. O ritmo segue a música que está tocando, ou é "
-                      L"fixo sem ela. 32 batidas, e acertos seguidos valem "
-                      L"mais.");
-        case PetGameId::Clouds:
-            return Tr(L"She jumps from cloud to cloud by herself; you only "
-                      L"steer her sideways with the mouse or the arrows. Grey "
-                      L"clouds vanish after a jump and some move.",
-                      L"Ela pula sozinha de nuvem em nuvem; você só a leva "
-                      L"para os lados com o mouse ou as setas. Nuvens cinzas "
-                      L"somem depois de um pulo e algumas andam.");
-        case PetGameId::Memory:
-            return Tr(L"Find the six pairs of the island's own icons. The "
-                      L"shortest time wins.",
-                      L"Ache os seis pares com os ícones da própria ilha. "
-                      L"Vale o menor tempo.");
-        case PetGameId::Reflex:
-            return Tr(L"The pill lights up in several colors. Click (or press "
-                      L"Space) only when it turns her color. Five rounds; the "
-                      L"average counts, and each wrong click adds 300 ms to "
-                      L"the total.",
-                      L"A pílula acende em várias cores. Clique (ou aperte "
-                      L"espaço) só quando ela ficar da cor dela. Cinco "
-                      L"rodadas; vale a média, e cada clique errado soma "
-                      L"300 ms ao total.");
-        default:
-            return L"";
-    }
-}
-
-// Records as one compact text for Wh_SetStringValue:
-// "PG1|<game 0>|...|<game 4>", a game being its results "value,date,extra"
-// joined by ";" (the value in tenths). "\" escapes "\", ",", ";" and "|".
-std::wstring PetGameEscape(const std::wstring& text) {
-    std::wstring out;
-    for (WCHAR c : text) {
-        if (c < 32) {
-            c = L' ';
-        }
-        if (c == L'\\' || c == L',' || c == L';' || c == L'|') {
-            out += L'\\';
-        }
-        out += c;
-    }
-    return out;
-}
-
-// `text` cut at the separators that aren't escaped (the pieces keep their
-// escapes).
-std::vector<std::wstring> PetGameSplit(const std::wstring& text,
-                                       WCHAR separator) {
-    std::vector<std::wstring> parts(1);
-    for (size_t i = 0; i < text.size(); i++) {
-        if (text[i] == L'\\' && i + 1 < text.size()) {
-            parts.back() += text[i];
-            parts.back() += text[++i];
-        } else if (text[i] == separator) {
-            parts.emplace_back();
-        } else {
-            parts.back() += text[i];
-        }
-    }
-    return parts;
-}
-
-std::wstring PetGameUnescape(const std::wstring& text) {
-    std::wstring out;
-    for (size_t i = 0; i < text.size(); i++) {
-        if (text[i] == L'\\' && ++i >= text.size()) {
-            break;
-        }
-        out += text[i];
-    }
-    return out;
-}
-
-// A record's value as digits only (no sign), at most 12 of them.
-bool PetGameParseTenths(const std::wstring& text, long long* tenths) {
-    if (text.empty() || text.size() > 12) {
-        return false;
-    }
-    long long value = 0;
-    for (WCHAR c : text) {
-        if (c < L'0' || c > L'9') {
-            return false;
-        }
-        value = value * 10 + (c - L'0');
-    }
-    *tenths = value;
-    return true;
-}
-
-// How far a click may be from a beat to count: 0 missed, 1 good, 2 perfect.
-int PetRhythmJudge(double distance) {
-    const double d = std::fabs(distance);
-    return d < kPetRhythmPerfect ? 2 : d <= kPetRhythmGood ? 1 : 0;
-}
-
-// When the first of the 32 beats comes: 2.4 s from now on the music's beat
-// (`phase`: when one fell, `period`: the gap, both seconds; a period outside
-// 0.3 to 1.2 s means no beat known and the steady one is used).
-double PetRhythmStart(double now, double phase, double period) {
-    const double first = now + 2.4;
-    if (period < 0.3 || period > 1.2) {
-        return first;
-    }
-    return phase + std::ceil((first - phase) / period - 1e-9) * period;
-}
-
-// The reflex's result: the rounds' times averaged, plus the mistakes'
-// penalties spread over the rounds (a mistake costs 300 ms of the total).
-double PetReflexScore(const std::vector<int>& times, int penaltyMs) {
-    if (times.empty()) {
-        return 0;
-    }
-    double sum = 0;
-    for (int ms : times) {
-        sum += ms;
-    }
-    return (sum + penaltyMs) / times.size();
-}
-
-// The pet, falling from `prevY` to `y` (down is more), lands on a cloud at
-// `cloudY` when it crosses just above its top and is over its width; a
-// jump that tops out a little short of it (her body drawn over the cloud's
-// puffs by then) still lands (#7559).
-constexpr float kPetCloudLedge = 6;
-
-bool PetCloudLands(float prevY,
-                   float y,
-                   float cloudY,
-                   float petX,
-                   float cloudX,
-                   float cloudW) {
-    return prevY <= cloudY - 10 + kPetCloudLedge && y >= cloudY - 10 &&
-           std::fabs(petX - cloudX) < cloudW / 2 + 10;
-}
-
-// What falls in the fruit rain: fruit and drops to catch, rocks and bolts
-// to dodge (catching one costs a life; letting it fall costs nothing).
-enum class PetFruitItem { Fruit, Drop, Rock, Bolt };
-constexpr bool PetFruitHazard(PetFruitItem item) {
-    return item == PetFruitItem::Rock || item == PetFruitItem::Bolt;
-}
-
-// The next thing to fall, from two random numbers in [0, 1): once there
-// are more than kPetFruitHazardFrom points, 24% of them are hazards (half
-// rocks, half bolts); of the rest a quarter are drops.
-constexpr int kPetFruitHazardFrom = 3;
-constexpr float kPetFruitHazardShare = 0.24f;
-PetFruitItem PetFruitKind(int score, float roll, float second) {
-    if (score > kPetFruitHazardFrom && roll < kPetFruitHazardShare) {
-        return second < 0.5f ? PetFruitItem::Rock : PetFruitItem::Bolt;
-    }
-    return second < 0.25f ? PetFruitItem::Drop : PetFruitItem::Fruit;
-}
-
-// Where the memory's cards go on a stage of w x h: 4 columns, 3 rows.
-struct PetMemoryLayout {
-    float cardW, cardH, gap, left, top;
-};
-PetMemoryLayout PetGameMemoryLayout(float w, float h) {
-    const float gap = 10;
-    const float cardW = std::max(
-        std::min((w - 40 - gap * 3) / 4, (h - 56 - gap * 2) / 3 * 0.82f), 8.0f);
-    const float cardH = cardW / 0.82f;
-    return {cardW, cardH, gap, (w - (cardW * 4 + gap * 3)) / 2,
-            40 + (h - 48 - (cardH * 3 + gap * 2)) / 2};
-}
-
-// A small xorshift, seeded for each round.
-struct PetGameRng {
-    uint32_t state = 2463534242u;
-    void Seed(uint64_t seed) {
-        state = (uint32_t)(seed ^ (seed >> 32)) * 2654435761u;
-        if (!state) {
-            state = 2463534242u;
-        }
-        for (int i = 0; i < 4; i++) {
-            Next();
-        }
-    }
-    uint32_t Next() {
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        return state;
-    }
-    // 0 up to (not including) 1.
-    float Float() { return (Next() >> 8) * (1.0f / 16777216.0f); }
-};
-
-D2D1_COLOR_F PetGameRgb(float r, float g, float b, float a = 1) {
-    return {r / 255, g / 255, b / 255, a};
-}
-
-// A path built step by step (the games' shapes are made once, see
-// PetGameShapes).
-class PetGamePath {
-   public:
-    bool Open(ID2D1Factory* factory) {
-        return SUCCEEDED(factory->CreatePathGeometry(m_path.put())) &&
-               SUCCEEDED(m_path->Open(m_sink.put()));
-    }
-    void Begin(float x, float y, bool filled) {
-        m_sink->BeginFigure({x, y}, filled ? D2D1_FIGURE_BEGIN_FILLED
-                                           : D2D1_FIGURE_BEGIN_HOLLOW);
-    }
-    void Line(float x, float y) { m_sink->AddLine({x, y}); }
-    void Quad(float cx, float cy, float x, float y) {
-        const D2D1_QUADRATIC_BEZIER_SEGMENT curve{{cx, cy}, {x, y}};
-        m_sink->AddQuadraticBezier(&curve);
-    }
-    void Cubic(float x1, float y1, float x2, float y2, float x, float y) {
-        const D2D1_BEZIER_SEGMENT curve{{x1, y1}, {x2, y2}, {x, y}};
-        m_sink->AddBezier(&curve);
-    }
-    // The circle's arc from angle a0 to a1 (radians; more is clockwise on
-    // the screen), from the figure's current point.
-    void ArcTo(float cx, float cy, float r, float a0, float a1) {
-        m_sink->AddArc({{cx + r * std::cos(a1), cy + r * std::sin(a1)},
-                        {r, r},
-                        0,
-                        a1 > a0 ? D2D1_SWEEP_DIRECTION_CLOCKWISE
-                                : D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
-                        std::fabs(a1 - a0) > kPi
-                            ? D2D1_ARC_SIZE_LARGE
-                            : D2D1_ARC_SIZE_SMALL});
-    }
-    // A figure of only that arc.
-    void Arc(float cx, float cy, float r, float a0, float a1) {
-        Begin(cx + r * std::cos(a0), cy + r * std::sin(a0), false);
-        ArcTo(cx, cy, r, a0, a1);
-        End(false);
-    }
-    void End(bool closed) {
-        m_sink->EndFigure(closed ? D2D1_FIGURE_END_CLOSED
-                                 : D2D1_FIGURE_END_OPEN);
-    }
-    winrt::com_ptr<ID2D1PathGeometry> Finish() {
-        if (!m_sink || FAILED(m_sink->Close())) {
-            return nullptr;
-        }
-        return m_path;
-    }
-
-   private:
-    winrt::com_ptr<ID2D1PathGeometry> m_path;
-    winrt::com_ptr<ID2D1GeometrySink> m_sink;
-};
-
-// The shapes the games draw with, made once per Direct2D factory (they
-// outlive the host's render targets). Memory icons are 1 wide: drawn scaled.
-struct PetGameShapes {
-    winrt::com_ptr<ID2D1Factory> factory;
-    winrt::com_ptr<ID2D1StrokeStyle> roundCaps;
-    winrt::com_ptr<ID2D1PathGeometry> drop, stem, wifi, speaker, waves, note,
-        bell, rock, rockShine, bolt;
-
-    void Make(ID2D1Factory* made) {
-        if (factory.get() == made) {
-            return;
-        }
-        *this = PetGameShapes();
-        factory.copy_from(made);
-        made->CreateStrokeStyle(
-            D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND,
-                                        D2D1_CAP_STYLE_ROUND,
-                                        D2D1_CAP_STYLE_ROUND,
-                                        D2D1_LINE_JOIN_ROUND),
-            nullptr, 0, roundCaps.put());
-        PetGamePath path;
-        // A drop of water, 18 wide.
-        if (path.Open(made)) {
-            path.Begin(0, -11, true);
-            path.Cubic(9, -1, 7, 9, 0, 9);
-            path.Cubic(-7, 9, -9, -1, 0, -11);
-            path.End(true);
-            drop = path.Finish();
-        }
-        // The fruit's stem.
-        PetGamePath stemPath;
-        if (stemPath.Open(made)) {
-            stemPath.Begin(0, -6, false);
-            stemPath.Quad(2, -12, 7, -13);
-            stemPath.End(false);
-            stem = stemPath.Finish();
-        }
-        PetGamePath wifiPath;
-        if (wifiPath.Open(made)) {
-            for (int i = 1; i <= 3; i++) {
-                wifiPath.Arc(0, 0.32f, i * 0.2f, 1.22f * kPi, 1.78f * kPi);
-            }
-            wifi = wifiPath.Finish();
-        }
-        PetGamePath speakerPath;
-        if (speakerPath.Open(made)) {
-            speakerPath.Begin(-0.4f, -0.12f, true);
-            speakerPath.Line(-0.22f, -0.12f);
-            speakerPath.Line(0, -0.34f);
-            speakerPath.Line(0, 0.34f);
-            speakerPath.Line(-0.22f, 0.12f);
-            speakerPath.Line(-0.4f, 0.12f);
-            speakerPath.End(true);
-            speaker = speakerPath.Finish();
-        }
-        PetGamePath wavesPath;
-        if (wavesPath.Open(made)) {
-            wavesPath.Arc(0.05f, 0, 0.2f, -0.9f, 0.9f);
-            wavesPath.Arc(0.05f, 0, 0.36f, -0.9f, 0.9f);
-            waves = wavesPath.Finish();
-        }
-        PetGamePath notePath;
-        if (notePath.Open(made)) {
-            notePath.Begin(-0.03f, 0.22f, false);
-            notePath.Line(-0.03f, -0.3f);
-            notePath.Line(0.35f, -0.4f);
-            notePath.Line(0.35f, 0.12f);
-            notePath.End(false);
-            note = notePath.Finish();
-        }
-        PetGamePath bellPath;
-        if (bellPath.Open(made)) {
-            bellPath.Begin(-0.32f, 0.2f, true);
-            bellPath.Quad(-0.26f, 0.08f, -0.26f, -0.06f);
-            bellPath.ArcTo(0, -0.06f, 0.26f, kPi, 2 * kPi);
-            bellPath.Quad(0.26f, 0.08f, 0.32f, 0.2f);
-            bellPath.End(true);
-            bell = bellPath.Finish();
-        }
-        // The rock and the bolt of the fruit rain.
-        PetGamePath rockPath;
-        if (rockPath.Open(made)) {
-            rockPath.Begin(-10, -3, true);
-            rockPath.Line(-5, -10);
-            rockPath.Line(6, -9);
-            rockPath.Line(11, -1);
-            rockPath.Line(7, 9);
-            rockPath.Line(-6, 9);
-            rockPath.End(true);
-            rock = rockPath.Finish();
-        }
-        PetGamePath shinePath;
-        if (shinePath.Open(made)) {
-            shinePath.Begin(-5, -8, true);
-            shinePath.Line(4, -7);
-            shinePath.Line(0, -2);
-            shinePath.End(true);
-            rockShine = shinePath.Finish();
-        }
-        PetGamePath boltPath;
-        if (boltPath.Open(made)) {
-            boltPath.Begin(2, -12, true);
-            boltPath.Line(-7, 2);
-            boltPath.Line(0, 2);
-            boltPath.Line(-3, 12);
-            boltPath.Line(8, -2);
-            boltPath.Line(1, -2);
-            boltPath.End(true);
-            bolt = boltPath.Finish();
-        }
-    }
-};
-
-// What a game draws with while drawing.
-struct PetGameInk {
-    ID2D1RenderTarget* target;
-    ID2D1SolidColorBrush* brush;
-    // The stage's transform (DIPs to the target).
-    D2D1_MATRIX_3X2_F base;
-    // What is drawn fades in with this (the memory's cards dealt).
-    mutable float fade = 1;
-
-    void Color(D2D1_COLOR_F color, float alpha = 1) const {
-        color.a *= alpha * fade;
-        brush->SetColor(color);
-    }
-    void Dot(float x, float y, float r) const {
-        target->FillEllipse(D2D1_ELLIPSE{{x, y}, r, r}, brush);
-    }
-    void Ring(float x, float y, float r, float width) const {
-        target->DrawEllipse(D2D1_ELLIPSE{{x, y}, r, r}, brush, width);
-    }
-    void Card(const D2D1_RECT_F& rect, float r) const {
-        target->FillRoundedRectangle(D2D1_ROUNDED_RECT{rect, r, r}, brush);
-    }
-    void CardLine(const D2D1_RECT_F& rect, float r, float width) const {
-        target->DrawRoundedRectangle(D2D1_ROUNDED_RECT{rect, r, r}, brush,
-                                     width);
-    }
-    // A place of its own: at (x, y), scaled and then turned (radians).
-    D2D1::Matrix3x2F Matrix(float x,
-                            float y,
-                            float sx,
-                            float sy,
-                            float angle) const {
-        return D2D1::Matrix3x2F::Scale(sx, sy) *
-               D2D1::Matrix3x2F::Rotation(angle * 180 / kPi) *
-               D2D1::Matrix3x2F::Translation(x, y) *
-               *D2D1::Matrix3x2F::ReinterpretBaseType(&base);
-    }
-    void Place(float x, float y, float sx, float sy, float angle) const {
-        target->SetTransform(Matrix(x, y, sx, sy, angle));
-    }
-    void Home() const { target->SetTransform(base); }
-};
-
-class PetGames {
-   public:
-    // ---- The host's side ----
-    // Makes the texts' fonts (again when the island's font changed): call it
-    // from the panel's Prepare.
-    void Prepare(IDWriteFactory* dwrite) {
-        const size_t fonts = FontsKey();
-        if (!dwrite || (m_title && m_dwrite.get() == dwrite &&
-                        m_fonts == fonts)) {
-            return;
-        }
-        m_dwrite.copy_from(dwrite);
-        m_fonts = fonts;
-        constexpr auto kSemi = DWRITE_FONT_WEIGHT_SEMI_BOLD;
-        constexpr auto kNormal = DWRITE_FONT_WEIGHT_NORMAL;
-        m_hudLeft = Format(L"Segoe UI Variable Text", kSemi, 12.5f,
-                           DWRITE_TEXT_ALIGNMENT_LEADING);
-        m_hudRight = Format(L"Segoe UI Variable Text", kSemi, 12.5f,
-                            DWRITE_TEXT_ALIGNMENT_TRAILING);
-        m_title = Format(L"Segoe UI Variable Display", kSemi, 18,
-                         DWRITE_TEXT_ALIGNMENT_CENTER);
-        m_line = Format(L"Segoe UI Variable Text", kNormal, 12.5f,
-                        DWRITE_TEXT_ALIGNMENT_CENTER);
-        m_message = Format(L"Segoe UI Variable Text", kSemi, 14,
-                           DWRITE_TEXT_ALIGNMENT_CENTER);
-        m_count = Format(L"Segoe UI Variable Display", kSemi, 28,
-                         DWRITE_TEXT_ALIGNMENT_CENTER);
-    }
-    // Puts a game on the stage, at its title screen. `area` is the stage's
-    // size in pixels and `scale` the host's (DIP to pixel); `petColor` is
-    // her color (the reflex game's target, an accent). `now`: when it is
-    // put there (its title comes in from then; 0: no coming in).
-    void Select(PetGameId id,
-                D2D1_SIZE_F area,
-                float scale,
-                D2D1_COLOR_F petColor,
-                double now = 0) {
-        m_id = id;
-        m_state = State::Title;
-        m_screenWas = State::Playing;
-        m_titleAt = now;
-        m_ready = false;
-        m_lit = false;
-        m_petColor = petColor;
-        Resize(area, scale);
-    }
-    // The stage changed size or scale (the panel was resized or rescaled).
-    void Resize(D2D1_SIZE_F area, float scale) {
-        m_scale = std::max(scale, 0.5f);
-        m_w = std::max(area.width / m_scale, 120.0f);
-        m_h = std::max(area.height / m_scale, 160.0f);
-    }
-    void SetPetColor(D2D1_COLOR_F color) { m_petColor = color; }
-    // The music's beat for the rhythm game (call it before Start): when one
-    // fell and the gap, in the seconds of `now`; (0, 0) when there is none.
-    void SetBeat(double phase, double period) {
-        m_beatPhase = phase;
-        m_beatPeriod = period;
-    }
-    // Starts the selected game (a new round).
-    void Start(double now) {
-        m_rng.Seed((uint64_t)(now * 1000.0) + 7919ull * ++m_rounds);
-        // (The screen it starts from goes away, see DrawScreens.)
-        m_screenWas = m_state;
-        m_startedAt = now;
-        m_state = State::Playing;
-        m_ready = true;
-        switch (m_id) {
-            case PetGameId::Fruit:
-                InitFruit();
-                break;
-            case PetGameId::Rhythm:
-                InitRhythm(now);
-                break;
-            case PetGameId::Clouds:
-                InitClouds();
-                break;
-            case PetGameId::Memory:
-                InitMemory(now);
-                break;
-            default:
-                InitReflex(now);
-                break;
-        }
-    }
-    // Back to the title screen (the round is not kept).
-    void Stop() {
-        m_state = State::Title;
-        m_ready = false;
-        m_lit = false;
-        m_events.clear();
-    }
-    bool Playing() const { return m_state == State::Playing; }
-    bool Over() const { return m_state == State::Over; }
-    PetGameId Game() const { return m_id; }
-    // The rules and the animations of one frame; true while the host should
-    // keep drawing frames. Call it after every input too, once, to find out
-    // (a click can start a card flipping).
-    bool Step(double now, double dt) {
-        const float d = (float)std::clamp(dt, 0.0, 0.05);
-        const State before = m_state;
-        // The falling games follow the real time, in fixed steps: the
-        // frame's `dt` is capped and follows the animations' speed, so a late
-        // frame slowed them and how high a jump went changed with the frame
-        // rate (a cloud skipped was missed by a hair, #7559).
-        const bool falling =
-            m_id == PetGameId::Fruit || m_id == PetGameId::Clouds;
-        if (m_state == State::Playing && falling) {
-            if (m_steppedAt > 0) {
-                m_stepLeft += std::clamp(now - m_steppedAt, 0.0, 0.1);
-            }
-            m_steppedAt = now;
-            while (m_stepLeft >= kPetGameStep && m_state == State::Playing) {
-                m_stepLeft -= kPetGameStep;
-                if (m_id == PetGameId::Fruit) {
-                    StepFruit(now, (float)kPetGameStep);
-                } else {
-                    StepClouds(now, (float)kPetGameStep);
-                }
-            }
-        } else {
-            m_steppedAt = 0;
-            m_stepLeft = 0;
-        }
-        if (m_state == State::Playing) {
-            switch (m_id) {
-                case PetGameId::Rhythm:
-                    StepRhythm(now);
-                    break;
-                case PetGameId::Reflex:
-                    StepReflex(now);
-                    break;
-                default:
-                    break;
-            }
-        }
-        bool moving = m_state == State::Playing && m_id != PetGameId::Memory;
-        if (m_id == PetGameId::Memory && m_ready) {
-            moving |= StepCards(now, d);
-        }
-        return moving || m_state != before;
-    }
-    // Idle but showing a clock (the memory game, waiting for a click): the
-    // host may redraw about ten times a second.
-    bool NeedsClock() const {
-        return m_state == State::Playing && m_id == PetGameId::Memory;
-    }
-    // The looks that are not the rules still moving: a screen coming in or
-    // going, the stage shaking, the memory's cards being dealt. The host
-    // keeps frames while this is true (with Step); none with the
-    // animations off.
-    bool Animating(double now) const {
-        const int level = AnimationLevel();
-        if (level >= 2) {
-            return false;
-        }
-        if (m_state == State::Title && m_titleAt > 0) {
-            return now - m_titleAt < kPetGameScreenSeconds;
-        }
-        if (m_state == State::Over &&
-            now - m_overAt < kPetGameScreenSeconds) {
-            return true;
-        }
-        if (m_state == State::Playing && m_screenWas != State::Playing &&
-            now - m_startedAt < kPetGameAwaySeconds) {
-            return true;
-        }
-        if (level == 0 && now - m_shake < kPetGameShakeSeconds) {
-            return true;
-        }
-        return m_id == PetGameId::Memory && m_ready &&
-               now < m_startAt + kPetGameDealGap * kPetMemoryCards +
-                         kPetGameDealSeconds;
-    }
-    // The mouse over the stage (pixels from its top left corner).
-    void PointerMove(float x, float /*y*/) {
-        m_ptrX = std::clamp(x / m_scale / m_w, 0.05f, 0.95f);
-    }
-    // A press on the stage: starts a round from a title or "game over"
-    // screen, else it is the game's click.
-    void PointerDown(float x, float y, double now) {
-        if (m_state != State::Playing) {
-            StartFromScreen(now);
-        } else if (m_id == PetGameId::Memory) {
-            ClickMemory(x / m_scale, y / m_scale, now);
-        } else {
-            Click(now);
-        }
-    }
-    // A key: the arrows steer, Space and Enter act (they start a round on
-    // the title). Escape is not taken. True when the key was used.
-    bool Key(UINT vk, double now) {
-        if (vk == VK_LEFT || vk == VK_RIGHT) {
-            m_ptrX = std::clamp(m_ptrX + (vk == VK_LEFT ? -0.08f : 0.08f),
-                                0.05f, 0.95f);
-            return true;
-        }
-        if (vk != VK_SPACE && vk != VK_RETURN) {
-            return false;
-        }
-        if (m_state != State::Playing) {
-            StartFromScreen(now);
-        } else if (m_id != PetGameId::Memory) {
-            Click(now);
-        }
-        return true;
-    }
-    std::vector<PetGameEvent> TakeEvents() {
-        std::vector<PetGameEvent> events;
-        events.swap(m_events);
-        return events;
-    }
-    // A round just ended: the host adds `record` to the records as stored
-    // and saves them (see PetPanel). True once per round.
-    bool TakeFinished(PetGameId* id, PetGameRecord* record) {
-        if (!m_finished) {
-            return false;
-        }
-        m_finished = false;
-        if (id) {
-            *id = m_finishedId;
-        }
-        if (record) {
-            *record = m_finalRecord;
-        }
-        return true;
-    }
-    // The kept results: set them after DecodeRecords, read them to save.
-    void SetRecords(const PetGameRecords& records) { m_records = records; }
-    const PetGameRecords& Records() const { return m_records; }
-    // Draws the stage (its background, the game, the title / game over
-    // texts) in `canvas.area`.
-    void Draw(const PetGameCanvas& canvas, double now) {
-        if (!canvas.target || !canvas.brush) {
-            return;
-        }
-        ID2D1RenderTarget* target = canvas.target;
-        D2D1_MATRIX_3X2_F was;
-        target->GetTransform(&was);
-        const D2D1_RECT_F& area = canvas.area;
-        PetGameInk ink{target, canvas.brush, was};
-        const float s = m_scale;
-        ink.Color(PetGameRgb(7, 9, 11));
-        target->FillRoundedRectangle(D2D1_ROUNDED_RECT{area, 10 * s, 10 * s},
-                                     canvas.brush);
-        target->PushAxisAlignedClip(area, D2D1_ANTIALIAS_MODE_ALIASED);
-        ink.base = D2D1::Matrix3x2F::Scale(s, s) *
-                   D2D1::Matrix3x2F::Translation(area.left, area.top) *
-                   *D2D1::Matrix3x2F::ReinterpretBaseType(&was);
-        // A hit shakes everything on the stage (not with the animations
-        // off or partial).
-        const double shaken = now - m_shake;
-        if (AnimationLevel() == 0 && shaken >= 0 &&
-            shaken < kPetGameShakeSeconds) {
-            const float shake = (float)(std::sin(shaken * 60) * 7 *
-                                        (1 - shaken / kPetGameShakeSeconds));
-            ink.base = D2D1::Matrix3x2F::Translation(shake, 0) *
-                       *D2D1::Matrix3x2F::ReinterpretBaseType(&ink.base);
-        }
-        ink.Home();
-        winrt::com_ptr<ID2D1Factory> factory;
-        target->GetFactory(factory.put());
-        if (factory) {
-            m_shapes.Make(factory.get());
-        }
-        switch (m_id) {
-            case PetGameId::Fruit:
-                DrawFruit(ink, canvas, now);
-                break;
-            case PetGameId::Rhythm:
-                DrawRhythm(ink, canvas, now);
-                break;
-            case PetGameId::Clouds:
-                DrawClouds(ink, canvas);
-                break;
-            case PetGameId::Memory:
-                DrawMemory(ink, canvas, now);
-                break;
-            default:
-                DrawReflex(ink, canvas, now);
-                break;
-        }
-        DrawScreens(ink, now);
-        target->PopAxisAlignedClip();
-        target->SetTransform(was);
-        ink.Color(PetGameRgb(255, 255, 255, 0.08f));
-        DrawInsetEdge(target, area, 10 * s, canvas.brush);
-    }
-
-    // ---- Records as text ----
-    // (A text that isn't one gives false and no records.)
-    static std::wstring EncodeRecords(const PetGameRecords& records) {
-        std::wstring text = L"PG1";
-        for (const auto& list : records) {
-            text += L'|';
-            for (size_t i = 0; i < list.size() && i < kPetGameTop; i++) {
-                if (i) {
-                    text += L';';
-                }
-                text += std::to_wstring(std::llround(list[i].value * 10)) +
-                        L',' + PetGameEscape(list[i].date) + L',' +
-                        PetGameEscape(list[i].extra);
-            }
-        }
-        return text;
-    }
-    static bool DecodeRecords(const std::wstring& text, PetGameRecords* out) {
-        PetGameRecords result;
-        const std::vector<std::wstring> groups = PetGameSplit(text, L'|');
-        const bool ok = groups.size() == (size_t)kPetGames + 1 &&
-                        groups[0] == L"PG1";
-        for (int game = 0; ok && game < kPetGames; game++) {
-            if (groups[game + 1].empty()) {
-                continue;
-            }
-            for (const std::wstring& entry :
-                 PetGameSplit(groups[game + 1], L';')) {
-                const std::vector<std::wstring> fields =
-                    PetGameSplit(entry, L',');
-                if (fields.size() != 3 || fields[0].empty()) {
-                    continue;
-                }
-                long long tenths = 0;
-                if (!PetGameParseTenths(fields[0], &tenths)) {
-                    continue;
-                }
-                PetGameRecord record;
-                record.value = tenths / 10.0;
-                record.date = PetGameUnescape(fields[1]).substr(0, 40);
-                record.extra = PetGameUnescape(fields[2]).substr(0, 64);
-                PetGameAddRecord(result[game], record,
-                                 PetGameLowerIsBetter((PetGameId)game));
-            }
-        }
-        if (out) {
-            *out = ok ? result : PetGameRecords();
-        }
-        return ok;
-    }
-
-    // ---- State (public: the unit tests look at it) ----
-    enum class State { Title, Playing, Over };
-    enum class CloudKind { Fixed, Move, Fade };
-    enum class ReflexState { Wait, Lit };
-    struct Item {
-        float x, y, speed, spin;
-        PetFruitItem kind;
-    };
-    // (`squish`: 1 as she lands on it, back to 0.)
-    struct Cloud {
-        float x, y, w, phase, gone;
-        CloudKind kind;
-        float squish = 0;
-    };
-    // (`dealAt`: when it is dealt.)
-    struct Card {
-        int icon;
-        float up, target;
-        bool done;
-        double pop;
-        double dealAt = 0;
-    };
-    struct Message {
-        double at;
-        std::wstring text;
-        D2D1_COLOR_F color;
-    };
-    PetGameId m_id = PetGameId::Fruit;
-    State m_state = State::Title;
-    // The falling games' clock (see Step): the last step's time (0: none
-    // yet), and the real time not stepped yet.
-    double m_steppedAt = 0;
-    double m_stepLeft = 0;
-    // The round's data exists (a round started and not stopped).
-    bool m_ready = false;
-    float m_scale = 1, m_w = 360, m_h = 340;
-    D2D1_COLOR_F m_petColor{0.247f, 0.816f, 0.788f, 1};
-    PetGameRng m_rng;
-    uint64_t m_rounds = 0;
-    float m_ptrX = 0.5f;
-    PetGameRecords m_records;
-    std::vector<PetGameEvent> m_events;
-    // The round just ended.
-    bool m_finished = false;
-    PetGameId m_finishedId = PetGameId::Fruit;
-    PetGameRecord m_finalRecord;
-    bool m_newRecord = false;
-    double m_overAt = 0;
-    // When the title came in, when the last round started and the screen
-    // it started from (Playing: none).
-    double m_titleAt = 0, m_startedAt = 0;
-    State m_screenWas = State::Playing;
-    // The music's beat.
-    double m_beatPhase = 0, m_beatPeriod = 0;
-    // Fruit and clouds: where she is across (0 to 1), her speed.
-    float m_x = 0.5f, m_vx = 0;
-    int m_score = 0;
-    // Fruit.
-    std::vector<Item> m_items;
-    int m_lives = 3;
-    float m_spawn = 0, m_speed = 1;
-    // Rhythm (and memory's start time).
-    double m_startAt = 0, m_period = 0.6;
-    int m_next = 0, m_combo = 0, m_best = 0, m_hits = 0;
-    std::vector<char> m_judged;  // 0 not yet, 1 missed, 2 good, 3 perfect
-    std::vector<Message> m_messages;
-    // Clouds.
-    float m_py = 0, m_vy = 0, m_cam = 0, m_lastY = 0;
-    std::vector<Cloud> m_clouds;
-    // Memory.
-    std::array<Card, kPetMemoryCards> m_cards{};
-    int m_open[2]{-1, -1};
-    int m_openCount = 0, m_moves = 0, m_pairs = 0;
-    double m_closeAt = 0;
-    // Reflex.
-    int m_round = 0, m_penalty = 0, m_decoys = 0;
-    std::vector<int> m_times;
-    ReflexState m_reflex = ReflexState::Wait;
-    double m_at = 0, m_shownAt = 0, m_until = 0, m_shake = -9, m_messageAt = -9;
-    bool m_lit = false, m_onTarget = false;
-    D2D1_COLOR_F m_color{};
-    std::wstring m_reflexMessage;
-
-   private:
-    static void Spring(float& p, float& v, float target, float k, float d,
-                       float dt) {
-        v += (k * (target - p) - d * v) * dt;
-        p += v * dt;
-    }
-    void Event(PetGameEvent event) { m_events.push_back(event); }
-
-    // A round ends: its result goes into the records.
-    void Finish(double now, double value, const std::wstring& extra) {
-        m_state = State::Over;
-        m_overAt = now;
-        m_finishedId = m_id;
-        m_finalRecord = {value, PetGameToday(), extra};
-        m_newRecord = PetGameAddRecord(m_records[(int)m_id], m_finalRecord,
-                                       PetGameLowerIsBetter(m_id));
-        m_finished = true;
-    }
-    void StartFromScreen(double now) {
-        if (m_state == State::Over && now - m_overAt < kPetGameOverGuard) {
-            return;
-        }
-        Start(now);
-    }
-    // A click or Space in the games that use one.
-    void Click(double now) {
-        if (m_id == PetGameId::Rhythm) {
-            ClickRhythm(now);
-        } else if (m_id == PetGameId::Reflex) {
-            ClickReflex(now);
-        }
-    }
-
-    // ---- Fruit rain ----
-    void InitFruit() {
-        m_x = m_ptrX;
-        m_vx = 0;
-        m_items.clear();
-        m_score = 0;
-        m_lives = 3;
-        m_spawn = 0.6f;
-        m_speed = 1;
-    }
-    void StepFruit(double now, float dt) {
-        Spring(m_x, m_vx, m_ptrX, 120, 16, dt);
-        const float px = m_x * m_w, py = m_h - 34;
-        m_spawn -= dt;
-        m_speed += dt * 0.025f;
-        if (m_spawn <= 0) {
-            const float roll = m_rng.Float(), second = m_rng.Float();
-            m_items.push_back({0.06f + m_rng.Float() * 0.88f, -12,
-                               (75 + m_rng.Float() * 55) * m_speed,
-                               m_rng.Float() * 6,
-                               PetFruitKind(m_score, roll, second)});
-            m_spawn = std::max(0.32f, 0.95f - m_score * 0.014f);
-        }
-        for (size_t i = 0; i < m_items.size();) {
-            Item& item = m_items[i];
-            const float before = item.y;
-            item.y += item.speed * dt;
-            item.spin += dt * 2;
-            const bool hazard = PetFruitHazard(item.kind);
-            if (item.y > py - 20 && before < py + 10 &&
-                std::fabs(item.x * m_w - px) < 28) {
-                if (hazard) {
-                    // (A rock or a bolt caught: a life, not a point.)
-                    m_lives--;
-                    m_shake = now;
-                    Event(PetGameEvent::Hurt);
-                } else {
-                    m_score++;
-                    Event(item.kind == PetFruitItem::Drop
-                              ? PetGameEvent::Drank
-                              : PetGameEvent::Ate);
-                }
-            } else if (item.y > m_h + 12) {
-                // (Letting a hazard fall is fine.)
-                if (!hazard) {
-                    m_lives--;
-                    Event(PetGameEvent::Sad);
-                }
-            } else {
-                i++;
-                continue;
-            }
-            m_items.erase(m_items.begin() + i);
-        }
-        if (m_lives <= 0) {
-            Finish(now, m_score, L"");
-        }
-    }
-    void DrawFruit(const PetGameInk& ink,
-                   const PetGameCanvas& canvas,
-                   double now) {
-        const float px = m_x * m_w, py = m_h - 34;
-        const Item* lowest = nullptr;
-        for (const Item& item : m_items) {
-            switch (item.kind) {
-                case PetFruitItem::Drop:
-                    DrawDrop(ink, item.x * m_w, item.y);
-                    break;
-                case PetFruitItem::Rock:
-                    DrawRock(ink, item.x * m_w, item.y, item.spin);
-                    break;
-                case PetFruitItem::Bolt:
-                    DrawBolt(ink, item.x * m_w, item.y, now);
-                    break;
-                default:
-                    DrawFruitPiece(ink, item.x * m_w, item.y, item.spin);
-                    break;
-            }
-            // (She looks at the lowest thing she can eat.)
-            if (!PetFruitHazard(item.kind) &&
-                (!lowest || item.y > lowest->y)) {
-                lowest = &item;
-            }
-        }
-        DrawPet(canvas, px, py, 40,
-                lowest ? std::clamp((lowest->x * m_w - px) / 120, -1.0f, 1.0f)
-                       : 0,
-                lowest ? -0.8f : 0, PetGamePose::Idle);
-        if (m_state == State::Playing) {
-            DrawHud(ink, std::to_wstring(m_score), false);
-            for (int i = 0; i < 3; i++) {
-                ink.Color(PetGameRgb(255, 138, 92));
-                const float x = m_w - 17 - i * 14;
-                if (i < m_lives) {
-                    ink.Dot(x, 17, 4.5f);
-                } else {
-                    ink.Ring(x, 17, 4, 1.2f);
-                }
-            }
-        }
-    }
-    void DrawDrop(const PetGameInk& ink, float x, float y) {
-        ink.Color(PetGameRgb(89, 184, 255));
-        ink.Place(x, y, 1, 1, 0);
-        if (m_shapes.drop) {
-            ink.target->FillGeometry(m_shapes.drop.get(), ink.brush);
-        }
-        ink.Home();
-    }
-    void DrawFruitPiece(const PetGameInk& ink, float x, float y, float spin) {
-        ink.Place(x, y, 1, 1, std::sin(spin) * 0.3f);
-        ink.Color(PetGameRgb(255, 138, 92));
-        ink.Dot(-4, 0, 8);
-        ink.Dot(4, 0, 8);
-        if (m_shapes.stem) {
-            ink.Color(PetGameRgb(79, 191, 108));
-            ink.target->DrawGeometry(m_shapes.stem.get(), ink.brush, 2,
-                                     m_shapes.roundCaps.get());
-        }
-        ink.Home();
-    }
-    // A rock, turning as it falls.
-    void DrawRock(const PetGameInk& ink, float x, float y, float spin) {
-        ink.Place(x, y, 1, 1, spin);
-        if (m_shapes.rock) {
-            ink.Color(PetGameRgb(125, 135, 140));
-            ink.target->FillGeometry(m_shapes.rock.get(), ink.brush);
-        }
-        if (m_shapes.rockShine) {
-            ink.Color(PetGameRgb(255, 255, 255, 0.15f));
-            ink.target->FillGeometry(m_shapes.rockShine.get(), ink.brush);
-        }
-        ink.Home();
-    }
-    // A bolt, wobbling, over a bigger and fainter one (its glow).
-    void DrawBolt(const PetGameInk& ink, float x, float y, double now) {
-        const float wobble = (float)std::sin(now * 9) * 0.1f;
-        if (m_shapes.bolt) {
-            ink.Place(x, y, 1.5f, 1.5f, wobble);
-            ink.Color(PetGameRgb(255, 211, 77), 0.22f);
-            ink.target->FillGeometry(m_shapes.bolt.get(), ink.brush);
-            ink.Place(x, y, 1, 1, wobble);
-            ink.Color(PetGameRgb(255, 211, 77));
-            ink.target->FillGeometry(m_shapes.bolt.get(), ink.brush);
-        }
-        ink.Home();
-    }
-
-    // ---- On the beat ----
-    void InitRhythm(double now) {
-        m_period = m_beatPeriod >= 0.3 && m_beatPeriod <= 1.2
-                       ? m_beatPeriod
-                       : 60 / kPetRhythmBpm;
-        m_startAt = PetRhythmStart(now, m_beatPhase, m_beatPeriod);
-        m_next = 0;
-        m_judged.assign((size_t)kPetRhythmBeats, (char)0);
-        m_score = 0;
-        m_combo = 0;
-        m_best = 0;
-        m_hits = 0;
-        m_messages.clear();
-    }
-    void Say(double now, const std::wstring& text, D2D1_COLOR_F color) {
-        m_messages.push_back({now, text, color});
-    }
-    void StepRhythm(double now) {
-        while (m_next < kPetRhythmBeats &&
-               now > m_startAt + m_next * m_period + kPetRhythmGood) {
-            if (!m_judged[m_next]) {
-                m_judged[m_next] = 1;
-                m_combo = 0;
-                Say(now, Tr(L"missed", L"passou"),
-                    PetGameRgb(255, 154, 154));
-            }
-            m_next++;
-        }
-        if (m_next >= kPetRhythmBeats &&
-            now > m_startAt + kPetRhythmBeats * m_period) {
-            Finish(now, m_score,
-                   std::to_wstring(m_hits) + L"/" +
-                       std::to_wstring(kPetRhythmBeats) + L" · " +
-                       std::to_wstring(m_best) + L" " +
-                       Tr(L"in a row", L"seguidos"));
-        }
-    }
-    void ClickRhythm(double now) {
-        int best = -1;
-        double distance = 9;
-        const int last = std::min(kPetRhythmBeats, m_next + 2);
-        for (int k = std::max(0, m_next - 1); k < last; k++) {
-            const double d = std::fabs(now - (m_startAt + k * m_period));
-            if (!m_judged[k] && d < distance) {
-                distance = d;
-                best = k;
-            }
-        }
-        const int judge = best < 0 ? 0 : PetRhythmJudge(distance);
-        if (!judge) {
-            m_combo = 0;
-            Say(now, Tr(L"off the beat", L"fora do tempo"),
-                PetGameRgb(255, 194, 75));
-            return;
-        }
-        m_judged[best] = judge == 2 ? 3 : 2;
-        m_combo++;
-        m_hits++;
-        m_best = std::max(m_best, m_combo);
-        m_score += (judge == 2 ? 3 : 1) * (1 + m_combo / 8);
-        Event(PetGameEvent::Happy);
-        if (judge == 2) {
-            Say(now, Tr(L"perfect", L"perfeito"), m_petColor);
-        } else {
-            Say(now, Tr(L"good", L"bom"), PetGameRgb(232, 237, 238));
-        }
-    }
-    void DrawRhythm(const PetGameInk& ink,
-                    const PetGameCanvas& canvas,
-                    double now) {
-        const float cx = m_w / 2, cy = m_h / 2 + 18, radius = 24;
-        if (!m_ready) {
-            DrawPet(canvas, cx, cy, 40, 0, 0, PetGamePose::Idle);
-            return;
-        }
-        const bool playing = m_state == State::Playing;
-        if (playing) {
-            ink.Color(PetGameRgb(255, 255, 255, 0.18f));
-            ink.Ring(cx, cy, radius, 2);
-            for (int k = std::max(0, m_next - 1);
-                 k < std::min(kPetRhythmBeats, m_next + 5); k++) {
-                const double d = m_startAt + k * m_period - now;
-                if (d < -0.15 || d > 1.7 || m_judged[k] >= 2) {
-                    continue;
-                }
-                ink.Color(k % 4 == 0 ? m_petColor
-                                     : PetGameRgb(232, 238, 240),
-                          (float)(d < 0 ? std::max(0.0, 1 + d * 6)
-                                        : 1 - d / 1.7 * 0.7));
-                ink.Ring(cx, cy, radius + (float)std::max(0.0, d) * 105,
-                         k % 4 == 0 ? 3.5f : 2.5f);
-            }
-        }
-        double bob = 0;
-        if (playing && now > m_startAt) {
-            const double phase = (now - m_startAt) / m_period;
-            bob = std::pow(1 - (phase - std::floor(phase)), 4) * 6;
-        }
-        DrawPet(canvas, cx, cy - (float)bob, 40, 0, 0, PetGamePose::Idle);
-        if (!playing) {
-            return;
-        }
-        if (now < m_startAt) {
-            Text(ink, m_count.get(),
-                 std::to_wstring((int)std::ceil((m_startAt - now) / 0.8)),
-                 {12, cy - 86, m_w - 12, cy - 54}, PetGameRgb(242, 245, 246));
-        }
-        m_messages.erase(std::remove_if(m_messages.begin(), m_messages.end(),
-                                        [now](const Message& m) {
-                                            return now - m.at >= 0.8;
-                                        }),
-                         m_messages.end());
-        for (const Message& message : m_messages) {
-            const float e = (float)((now - message.at) / 0.8);
-            const float y = cy - 52 - e * 24;
-            Text(ink, m_message.get(), message.text,
-                 {12, y - 12, m_w - 12, y + 12}, message.color, 1 - e);
-        }
-        DrawHud(ink, std::to_wstring(m_score), false);
-        DrawHud(ink,
-                m_combo > 1 ? std::to_wstring(m_combo) + L" " +
-                                  Tr(L"in a row", L"seguidos")
-                            : std::to_wstring(std::min(kPetRhythmBeats,
-                                                       m_next)) +
-                                  L"/" + std::to_wstring(kPetRhythmBeats),
-                true);
-    }
-
-    // ---- Cloud jump ----
-    void AddCloud() {
-        const float height = (float)m_score;
-        const float y = m_lastY - (52 + m_rng.Float() * 30 *
-                                            std::min(1.7f, 1 + height / 120));
-        const float r = m_rng.Float();
-        const CloudKind kind = height > 60 && r < 0.2f    ? CloudKind::Fade
-                               : height > 30 && r < 0.45f ? CloudKind::Move
-                                                          : CloudKind::Fixed;
-        m_clouds.push_back(
-            {0.1f + m_rng.Float() * 0.8f, y, 66, m_rng.Float() * 6, 0, kind});
-        m_lastY = y;
-    }
-    void InitClouds() {
-        m_x = 0.5f;
-        m_vx = 0;
-        m_py = 0;
-        m_vy = -kPetCloudJump;
-        m_cam = -m_h + 70;
-        m_score = 0;
-        m_clouds.assign(1, Cloud{0.5f, 26, 90, 0, 0, CloudKind::Fixed});
-        m_lastY = 26;
-        while (m_lastY > m_cam - 120) {
-            AddCloud();
-        }
-    }
-    void StepClouds(double now, float dt) {
-        Spring(m_x, m_vx, m_ptrX, 90, 14, dt);
-        const float before = m_py;
-        m_vy += kPetCloudGravity * dt;
-        m_py += m_vy * dt;
-        for (Cloud& cloud : m_clouds) {
-            if (cloud.kind == CloudKind::Move) {
-                cloud.x =
-                    0.5f + (float)std::sin(now * 0.9 + cloud.phase) * 0.35f;
-            }
-            if (cloud.gone > 0) {
-                cloud.gone += dt;
-            }
-            cloud.squish = std::max(0.0f, cloud.squish - dt * 4);
-        }
-        if (m_vy > 0) {
-            for (Cloud& cloud : m_clouds) {
-                if (cloud.gone > 0 ||
-                    !PetCloudLands(before, m_py, cloud.y, m_x * m_w,
-                                   cloud.x * m_w, cloud.w)) {
-                    continue;
-                }
-                m_py = cloud.y - 10;
-                m_vy = -kPetCloudJump;
-                cloud.squish = 1;
-                if (cloud.kind == CloudKind::Fade) {
-                    cloud.gone = 0.001f;
-                }
-                Event(PetGameEvent::Happy);
-                break;
-            }
-        }
-        if (m_py - m_cam < m_h * 0.42f) {
-            m_cam = m_py - m_h * 0.42f;
-        }
-        m_score = std::max(m_score, (int)std::lround(-m_py / 12));
-        while (m_lastY > m_cam - 120) {
-            AddCloud();
-        }
-        const float cam = m_cam, height = m_h;
-        m_clouds.erase(std::remove_if(m_clouds.begin(), m_clouds.end(),
-                                      [cam, height](const Cloud& c) {
-                                          return c.y >= cam + height + 40 ||
-                                                 c.gone >= 0.4f;
-                                      }),
-                       m_clouds.end());
-        if (m_py - m_cam > m_h + 40) {
-            Finish(now, m_score, L"");
-        }
-    }
-    void DrawClouds(const PetGameInk& ink, const PetGameCanvas& canvas) {
-        if (!m_ready) {
-            DrawPet(canvas, m_w / 2, m_h - 50, 40, 0, -0.5f,
-                    PetGamePose::Idle);
-            return;
-        }
-        // Drawn opaque: the stage is flat, so a fading cloud is the color
-        // mixed with it (overlapping parts of a cloud don't show).
-        const D2D1_COLOR_F stage = PetGameRgb(7, 9, 11);
-        for (const Cloud& cloud : m_clouds) {
-            const float x = cloud.x * m_w, y = cloud.y - m_cam;
-            const float fade = cloud.gone > 0 ? 1 - cloud.gone / 0.4f : 1;
-            D2D1_COLOR_F color = cloud.kind == CloudKind::Fade
-                                     ? PetGameRgb(150, 160, 166)
-                                 : cloud.kind == CloudKind::Move
-                                     ? PetGameRgb(220, 240, 255)
-                                     : PetGameRgb(244, 247, 248);
-            const float alpha =
-                (cloud.kind == CloudKind::Fade ? 0.85f : 0.95f) * fade;
-            color.r = stage.r + (color.r - stage.r) * alpha;
-            color.g = stage.g + (color.g - stage.g) * alpha;
-            color.b = stage.b + (color.b - stage.b) * alpha;
-            ink.Color(color);
-            // (Squashed where she landed: lower and wider, then back.)
-            ink.Place(x, y + cloud.squish * 3, 1 + cloud.squish * 0.08f,
-                      1 - cloud.squish * 0.15f, 0);
-            ink.target->FillEllipse(
-                D2D1_ELLIPSE{{0, 2}, cloud.w / 2, 7}, ink.brush);
-            ink.Dot(-cloud.w * 0.18f, -2, 9);
-            ink.Dot(cloud.w * 0.12f, -4, 11);
-            ink.Home();
-        }
-        DrawPet(canvas, m_x * m_w, m_py - m_cam - 12, 34,
-                std::clamp(m_vx * 0.6f, -1.0f, 1.0f), m_vy > 0 ? 0.7f : -0.6f,
-                PetGamePose::Idle);
-        if (m_state == State::Playing) {
-            DrawHud(ink, std::to_wstring(m_score) + L" m", false);
-        }
-    }
-
-    // ---- Island memory ----
-    void InitMemory(double now) {
-        int deck[kPetMemoryCards];
-        for (int i = 0; i < kPetMemoryCards; i++) {
-            deck[i] = i / 2;
-        }
-        for (int i = kPetMemoryCards - 1; i > 0; i--) {
-            std::swap(deck[i], deck[m_rng.Next() % (i + 1)]);
-        }
-        for (int i = 0; i < kPetMemoryCards; i++) {
-            m_cards[i] = {deck[i], 0, 0, false, -9,
-                          now + i * kPetGameDealGap};
-        }
-        m_openCount = 0;
-        m_moves = 0;
-        m_pairs = 0;
-        m_closeAt = 0;
-        m_startAt = now;
-    }
-    // The cards turning, closing and popping; true while any moves.
-    bool StepCards(double now, float dt) {
-        if (m_closeAt > 0 && now >= m_closeAt) {
-            for (int i = 0; i < m_openCount; i++) {
-                m_cards[m_open[i]].target = 0;
-            }
-            m_openCount = 0;
-            m_closeAt = 0;
-        }
-        bool moving = m_closeAt > 0;
-        for (Card& card : m_cards) {
-            if (AnimationLevel() >= 2) {
-                card.up = card.target;
-            } else {
-                card.up += (card.target - card.up) * (1 - std::exp(-dt * 14));
-                if (std::fabs(card.target - card.up) < 0.002f) {
-                    card.up = card.target;
-                }
-            }
-            moving |= card.up != card.target || now < card.pop + 0.35;
-        }
-        return moving;
-    }
-    void ClickMemory(float x, float y, double now) {
-        if (m_closeAt > 0) {
-            return;
-        }
-        const PetMemoryLayout layout = PetGameMemoryLayout(m_w, m_h);
-        for (int i = 0; i < kPetMemoryCards; i++) {
-            const float left =
-                layout.left + (i % 4) * (layout.cardW + layout.gap);
-            const float top =
-                layout.top + (i / 4) * (layout.cardH + layout.gap);
-            if (x < left || x >= left + layout.cardW || y < top ||
-                y >= top + layout.cardH) {
-                continue;
-            }
-            Card& card = m_cards[i];
-            if (card.done || card.target > 0) {
-                return;
-            }
-            card.target = 1;
-            m_open[m_openCount++] = i;
-            if (m_openCount == 2) {
-                OpenedTwo(now);
-            }
-            return;
-        }
-    }
-    // Two cards are up: a pair, or they close again in a moment.
-    void OpenedTwo(double now) {
-        m_moves++;
-        Card& a = m_cards[m_open[0]];
-        Card& b = m_cards[m_open[1]];
-        if (a.icon != b.icon) {
-            m_closeAt = now + 0.85;
-            Event(PetGameEvent::Sad);
-            return;
-        }
-        a.done = b.done = true;
-        a.pop = b.pop = now + 0.25;
-        m_pairs++;
-        m_openCount = 0;
-        Event(PetGameEvent::Love);
-        if (m_pairs == kPetMemoryCards / 2) {
-            Finish(now, std::llround((now - m_startAt) * 1000),
-                   std::to_wstring(m_moves) + L" " + Tr(L"moves", L"jogadas"));
-        }
-    }
-    // An icon in a unit square around the origin, as `placed` puts it.
-    void DrawIcon(const PetGameInk& ink,
-                  int icon,
-                  const D2D1::Matrix3x2F& placed,
-                  D2D1_COLOR_F color) {
-        ink.target->SetTransform(placed);
-        ink.Color(color);
-        ID2D1StrokeStyle* caps = m_shapes.roundCaps.get();
-        ID2D1RenderTarget* target = ink.target;
-        switch (icon) {
-            case 0:  // wifi
-                if (m_shapes.wifi) {
-                    target->DrawGeometry(m_shapes.wifi.get(), ink.brush, 0.11f,
-                                         caps);
-                }
-                ink.Dot(0, 0.32f, 0.07f);
-                break;
-            case 1:  // sound
-                if (m_shapes.speaker && m_shapes.waves) {
-                    target->FillGeometry(m_shapes.speaker.get(), ink.brush);
-                    target->DrawGeometry(m_shapes.waves.get(), ink.brush,
-                                         0.11f, caps);
-                }
-                break;
-            case 2:  // battery
-                target->DrawRoundedRectangle(
-                    D2D1_ROUNDED_RECT{{-0.4f, -0.2f, 0.32f, 0.2f}, 0.08f,
-                                      0.08f},
-                    ink.brush, 0.08f);
-                target->FillRectangle({0.35f, -0.08f, 0.42f, 0.08f}, ink.brush);
-                target->FillRectangle({-0.32f, -0.12f, 0.08f, 0.12f},
-                                      ink.brush);
-                break;
-            case 3:  // note
-                for (const D2D1_POINT_2F head :
-                     {D2D1_POINT_2F{-0.14f, 0.24f},
-                      D2D1_POINT_2F{0.24f, 0.14f}}) {
-                    target->SetTransform(
-                        D2D1::Matrix3x2F::Rotation(-0.4f * 180 / kPi, head) *
-                        placed);
-                    target->FillEllipse(D2D1_ELLIPSE{head, 0.13f, 0.1f},
-                                        ink.brush);
-                }
-                target->SetTransform(placed);
-                if (m_shapes.note) {
-                    target->DrawGeometry(m_shapes.note.get(), ink.brush, 0.11f,
-                                         caps);
-                }
-                break;
-            case 4:  // bell
-                if (m_shapes.bell) {
-                    target->FillGeometry(m_shapes.bell.get(), ink.brush);
-                }
-                ink.Dot(0, 0.28f, 0.07f);
-                break;
-            default:  // moon
-                ink.Dot(0, 0, 0.32f);
-                ink.Color(PetGameRgb(0, 0, 0));
-                ink.Dot(0.16f, -0.08f, 0.27f);
-                break;
-        }
-    }
-    void DrawMemory(const PetGameInk& ink,
-                    const PetGameCanvas& canvas,
-                    double now) {
-        if (!m_ready) {
-            DrawPet(canvas, m_w / 2, m_h / 2 + 30, 40, 0, 0, PetGamePose::Idle);
-            return;
-        }
-        const PetMemoryLayout layout = PetGameMemoryLayout(m_w, m_h);
-        const float w = layout.cardW, h = layout.cardH;
-        const D2D1_COLOR_F mine = m_petColor;
-        for (int i = 0; i < kPetMemoryCards; i++) {
-            const Card& card = m_cards[i];
-            // (Dealt one by one: each comes up from a little below,
-            // fading in.)
-            const double dealt =
-                AnimationLevel() >= 2
-                    ? 1.0
-                    : PetEase((now - card.dealAt) / kPetGameDealSeconds);
-            if (dealt <= 0) {
-                continue;
-            }
-            ink.fade = (float)dealt;
-            const float x = layout.left + (i % 4) * (w + layout.gap) + w / 2;
-            const float y = layout.top + (i / 4) * (h + layout.gap) + h / 2 +
-                            (1 - (float)dealt) * 20;
-            const double sincePop = now - card.pop;
-            const float pop =
-                sincePop > 0 && sincePop < 0.35
-                    ? (float)std::sin(sincePop / 0.35 * kPi) * 0.1f
-                    : 0;
-            const float sx =
-                std::max(0.02f, std::fabs(std::cos(card.up * kPi))) *
-                (1 + pop);
-            ink.Place(x, y, sx, 1 + pop, 0);
-            const D2D1_RECT_F rect{-w / 2, -h / 2, w / 2, h / 2};
-            if (card.up < 0.5f) {
-                ink.Color(PetGameRgb(21, 26, 29));
-                ink.Card(rect, 12);
-                ink.Color(mine, 0.55f);
-                ink.Dot(0, 0, w * 0.08f);
-                ink.Color(mine, 0.18f);
-                ink.Ring(0, 0, w * 0.2f, 1);
-            } else {
-                ink.Color(PetGameRgb(0, 0, 0));
-                ink.Card(rect, 12);
-                if (card.done) {
-                    ink.Color(mine, 0.9f);
-                } else {
-                    ink.Color(PetGameRgb(42, 49, 53));
-                }
-                ink.CardLine(rect, 12, 1.5f);
-                D2D1_COLOR_F icon = PetGameRgb(242, 245, 246);
-                if (card.done) {
-                    icon = {mine.r + (1 - mine.r) * 0.3f,
-                            mine.g + (1 - mine.g) * 0.3f,
-                            mine.b + (1 - mine.b) * 0.3f, 1};
-                }
-                // (The icon is drawn in its own unit square.)
-                const float size = w * 0.62f;
-                DrawIcon(ink, card.icon,
-                         ink.Matrix(x, y, sx * size, (1 + pop) * size, 0),
-                         icon);
-            }
-            ink.Home();
-        }
-        ink.fade = 1;
-        DrawPet(canvas, m_w - 30, 22, 26, 0, 0.4f, PetGamePose::Idle);
-        if (m_state == State::Playing) {
-            const int tenths = (int)((now - m_startAt) * 10);
-            DrawHud(ink,
-                    std::to_wstring(tenths / 10) + L"." +
-                        std::to_wstring(tenths % 10) + L" s · " +
-                        std::to_wstring(m_moves) + L" " +
-                        Tr(L"moves", L"jogadas"),
-                    false);
-        }
-    }
-
-    // ---- Reflex ----
-    void InitReflex(double now) {
-        m_round = 0;
-        m_times.clear();
-        m_penalty = 0;
-        m_reflex = ReflexState::Wait;
-        m_at = now + 1.2 + m_rng.Float();
-        m_lit = false;
-        m_onTarget = false;
-        m_decoys = 0;
-        m_shake = -9;
-        m_messageAt = -9;
-        m_reflexMessage.clear();
-    }
-    void ReflexNext(double now) {
-        m_reflex = ReflexState::Wait;
-        m_lit = false;
-        m_at = now + 0.5 + m_rng.Float() * 1.1;
-    }
-    void ReflexSay(double now, const std::wstring& text) {
-        m_reflexMessage = text;
-        m_messageAt = now;
-    }
-    // A color for the pill that is far from her color.
-    D2D1_COLOR_F ReflexDecoy() {
-        static const float kColors[8][3] = {
-            {255, 93, 93},  {255, 194, 75}, {95, 224, 138}, {90, 169, 255},
-            {169, 139, 255}, {255, 126, 182}, {238, 243, 245}, {63, 208, 201}};
-        const float mine[3] = {m_petColor.r * 255, m_petColor.g * 255,
-                               m_petColor.b * 255};
-        int distant[8], count = 0, farthest = 0;
-        float most = -1;
-        for (int i = 0; i < 8; i++) {
-            const float d = std::sqrt(std::pow(kColors[i][0] - mine[0], 2.0f) +
-                                      std::pow(kColors[i][1] - mine[1], 2.0f) +
-                                      std::pow(kColors[i][2] - mine[2], 2.0f));
-            if (d > 140) {
-                distant[count++] = i;
-            }
-            if (d > most) {
-                most = d;
-                farthest = i;
-            }
-        }
-        const int pick = count ? distant[m_rng.Next() % count] : farthest;
-        return PetGameRgb(kColors[pick][0], kColors[pick][1],
-                          kColors[pick][2]);
-    }
-    void StepReflex(double now) {
-        if (m_reflex == ReflexState::Wait && now >= m_at) {
-            m_reflex = ReflexState::Lit;
-            m_lit = true;
-            if (m_decoys >= 3 || m_rng.Float() < 0.38f) {
-                m_color = m_petColor;
-                m_onTarget = true;
-                m_shownAt = now;
-                m_decoys = 0;
-            } else {
-                m_color = ReflexDecoy();
-                m_onTarget = false;
-                m_until = now + 0.55 + m_rng.Float() * 0.4;
-                m_decoys++;
-            }
-        }
-        if (m_reflex == ReflexState::Lit && m_onTarget &&
-            now - m_shownAt > kPetReflexMissedMs / 1000.0) {
-            m_times.push_back(kPetReflexMissedMs);
-            ReflexSay(now, Tr(L"too slow", L"devagar demais"));
-            m_round++;
-            ReflexNext(now);
-        }
-        if (m_reflex == ReflexState::Lit && !m_onTarget && now > m_until) {
-            ReflexNext(now);
-        }
-        if (m_round >= kPetReflexRounds) {
-            Finish(now, PetReflexScore(m_times, m_penalty),
-                   m_penalty ? Tr(L"Mistakes", L"Erros") + std::wstring(L": ") +
-                                   std::to_wstring(m_penalty /
-                                                   kPetReflexPenaltyMs)
-                             : std::wstring(Tr(L"No mistakes", L"Sem erros")));
-        }
-    }
-    void ClickReflex(double now) {
-        if (m_reflex == ReflexState::Lit && m_onTarget) {
-            const int ms = (int)std::lround((now - m_shownAt) * 1000);
-            m_times.push_back(ms);
-            ReflexSay(now, std::to_wstring(ms) + L" ms");
-            m_round++;
-            Event(PetGameEvent::Happy);
-            ReflexNext(now);
-        } else {
-            m_penalty += kPetReflexPenaltyMs;
-            m_shake = now;
-            Event(PetGameEvent::Hurt);
-            ReflexSay(now, Tr(L"not yet!", L"ainda não!"));
-        }
-    }
-    void DrawReflex(const PetGameInk& ink,
-                    const PetGameCanvas& canvas,
-                    double now) {
-        // (A wrong click shakes the whole stage, see Draw.)
-        const float pw = std::min(m_w - 60, 360.0f), ph = 64;
-        const float x = (m_w - pw) / 2, y = m_h / 2 - ph / 2 + 10;
-        if (m_lit) {
-            // (Kept in her paint for this target: made again only when the
-            // color or the reach changes, see PetPaint.)
-            const float reach = pw * 0.7f;
-            uint64_t key = 0;
-            const D2D1_COLOR_F color =
-                PetAlpha(PetStepped(m_color, &key), 0.35f);
-            key |= (uint64_t)std::lround(reach) << 20;
-            const D2D1_GRADIENT_STOP stops[] = {
-                {0, color}, {10 / reach, color}, {1, PetAlpha(color, 0)}};
-            PetPaint* paint = PetPaintFor(ink.target);
-            ID2D1RadialGradientBrush* glow =
-                paint ? PetGradient(*paint, paint->reflex, paint->reflexKey,
-                                    key, stops, 3)
-                      : nullptr;
-            if (glow) {
-                glow->SetCenter({m_w / 2, y + ph / 2});
-                glow->SetRadiusX(reach);
-                glow->SetRadiusY(reach);
-                ink.target->FillRectangle({0, 0, m_w, m_h}, glow);
-            }
-        }
-        const D2D1_RECT_F pill{x, y, x + pw, y + ph};
-        ink.Color(m_lit ? m_color : PetGameRgb(0, 0, 0));
-        ink.Card(pill, ph / 2);
-        ink.Color(PetGameRgb(42, 49, 53));
-        ink.CardLine(pill, ph / 2, 1);
-        DrawPet(canvas, x + ph / 2 + 4, y + ph / 2, 44, 0.6f, 0,
-                m_state == State::Playing && m_reflex == ReflexState::Wait
-                    ? PetGamePose::Focus
-                    : PetGamePose::Idle);
-        if (m_state != State::Playing || !m_ready) {
-            return;
-        }
-        ink.Color(m_petColor);
-        ink.Dot(m_w / 2, y + ph + 22, 7);
-        Text(ink, m_line.get(),
-             Tr(L"click when the pill turns this color",
-                L"clique quando a pílula ficar desta cor"),
-             {12, y + ph + 34, m_w - 12, y + ph + 56},
-             PetGameRgb(147, 160, 166));
-        const float since2 = (float)(now - m_messageAt);
-        if (since2 < 1) {
-            const float my = y - 26 - since2 * 10;
-            Text(ink, m_message.get(), m_reflexMessage,
-                 {12, my - 12, m_w - 12, my + 12}, PetGameRgb(242, 245, 246),
-                 1 - since2);
-        }
-        DrawHud(ink,
-                Tr(L"Round", L"Rodada") + std::wstring(L" ") +
-                    std::to_wstring(std::min(kPetReflexRounds, m_round + 1)) +
-                    L"/" + std::to_wstring(kPetReflexRounds),
-                false);
-    }
-
-    // ---- Drawing helpers ----
-    winrt::com_ptr<IDWriteTextFormat> Format(PCWSTR family,
-                                             DWRITE_FONT_WEIGHT weight,
-                                             float size,
-                                             DWRITE_TEXT_ALIGNMENT alignment) {
-        return MakeUiTextFormat(m_dwrite.get(), UiFont(family), weight, size,
-                                alignment);
-    }
-    static void Text(const PetGameInk& ink,
-                     IDWriteTextFormat* format,
-                     const std::wstring& text,
-                     const D2D1_RECT_F& rect,
-                     D2D1_COLOR_F color,
-                     float alpha = 1) {
-        if (!format || text.empty()) {
-            return;
-        }
-        ink.Color(color, alpha);
-        ink.target->DrawText(text.c_str(), (UINT32)text.size(), format, rect,
-                             ink.brush);
-    }
-    // The score or clock in a top corner.
-    void DrawHud(const PetGameInk& ink, const std::wstring& text, bool right) {
-        Text(ink, right ? m_hudRight.get() : m_hudLeft.get(), text,
-             {12, 6, m_w - 12, 28}, PetGameRgb(232, 236, 237));
-    }
-    void DrawPet(const PetGameCanvas& canvas,
-                 float x,
-                 float y,
-                 float h,
-                 float lookX,
-                 float lookY,
-                 PetGamePose pose) {
-        if (canvas.drawPet) {
-            canvas.drawPet(canvas.host, canvas.target, {x, y}, h, lookX, lookY,
-                           pose);
-        }
-    }
-    // The title screen, and the end of a round: they come in (the name
-    // springs up, the line under it follows) and go when a round starts.
-    void DrawScreens(const PetGameInk& ink, double now) {
-        const bool still = AnimationLevel() >= 2;
-        State screen = m_state;
-        // How much of it is there: coming in (0 to 1), or going (1 to 0).
-        float arrival = 1;
-        float away = 1;
-        double since = 1;
-        if (m_state == State::Playing) {
-            const float gone =
-                (float)((now - m_startedAt) / kPetGameAwaySeconds);
-            if (still || m_screenWas == State::Playing || gone >= 1) {
-                return;
-            }
-            screen = m_screenWas;
-            away = 1 - gone;
-        } else {
-            const double at = m_state == State::Title ? m_titleAt : m_overAt;
-            if (!still && at > 0) {
-                since = now - at;
-                arrival = (float)std::clamp(since / kPetGameScreenSeconds, 0.0,
-                                            1.0);
-            }
-        }
-        const float shown = away * arrival;
-        // (The name springs from smaller, past its size and back; the line
-        // under it follows a moment later.)
-        const float spring =
-            away < 1 ? 1
-                     : 1 - std::exp(-arrival * 6.0f) *
-                               std::cos(arrival * 9.0f) * 0.4f;
-        const float under =
-            away < 1 || still
-                ? 1.0f
-                : (float)std::clamp((since - 0.15) / 0.3, 0.0, 1.0);
-        const float top = std::max(8.0f, m_h / 2 - 78);
-        const D2D1_COLOR_F white = PetGameRgb(242, 245, 246);
-        const D2D1_COLOR_F grey = PetGameRgb(147, 160, 166);
-        const auto name = [&](const std::wstring& text) {
-            ink.Place(m_w / 2, top + 13, spring, spring, 0);
-            Text(ink, m_title.get(), text,
-                 {12 - m_w / 2, -13, m_w / 2 - 12, 13}, white, shown);
-            ink.Home();
-        };
-        if (screen == State::Title) {
-            ink.Color(PetGameRgb(4, 6, 7, 0.4f), shown);
-            ink.target->FillRectangle({0, 0, m_w, m_h}, ink.brush);
-            name(PetGameName(m_id));
-            Text(ink, m_line.get(), Tr(L"Click to play", L"Clique para jogar"),
-                 {12, top + 28, m_w - 12, top + 50}, grey, shown * under);
-            return;
-        }
-        ink.Color(PetGameRgb(7, 9, 11, 0.55f), shown);
-        ink.target->FillRectangle({0, 0, m_w, m_h}, ink.brush);
-        const std::wstring value =
-            PetGameFormatValue(m_id, m_finalRecord.value);
-        name(std::wstring(m_newRecord ? Tr(L"New record", L"Novo recorde")
-                                      : Tr(L"Game over", L"Fim")) +
-             L": " + value);
-        float y = top + 28;
-        if (!m_finalRecord.extra.empty()) {
-            Text(ink, m_line.get(), m_finalRecord.extra,
-                 {12, y, m_w - 12, y + 22}, white, shown * under);
-            y += 22;
-        }
-        Text(ink, m_line.get(),
-             Tr(L"Click to play again", L"Clique para jogar de novo"),
-             {12, y, m_w - 12, y + 22}, grey, shown * under);
-    }
-
-    // The texts' fonts (the island's), made by Prepare.
-    winrt::com_ptr<IDWriteFactory> m_dwrite;
-    size_t m_fonts = 0;
-    winrt::com_ptr<IDWriteTextFormat> m_hudLeft, m_hudRight, m_title, m_line,
-        m_message, m_count;
-    PetGameShapes m_shapes;
-};
-
-////////////////////////////////////////////////////////////////////////////////
-// Faísca's care and her panel (petpanel). Her care (islandPetCare): energy,
-// food, water, love and fun (only with her games on), from 0 to 100. One pet
-// for the PC: the values are shared by every island and profile; each
-// profile only chooses whether she is looked after there, and how fast she
-// asks. They go down only while
-// some island looks after her, the session is unlocked and the PC is awake
-// (see PetCareClock, Island::UpdateCareWatch), never under kPetCareFloor
-// (she never goes away), and under kPetCareLow she asks (PetCareNeedOf).
-enum PetCareKind {
-    kPetEnergy,
-    kPetFood,
-    kPetWater,
-    kPetLove,
-    kPetFun,
-    kPetCares
-};
-using PetCareValues = std::array<float, kPetCares>;
-constexpr float kPetCareFull = 100;
-constexpr float kPetCareLow = 25;
-constexpr float kPetCareFloor = 5;
-// The paces (islandPetCarePace: calm, normal, attentive): hours of use
-// from full to kPetCareLow for her food; the others go this much slower or
-// faster (energy, food, water, love, fun: at the normal pace from full to
-// the floor in about 8 hours, bored after about 6).
-constexpr int kPetCarePaces = 3;
-constexpr double kPetCareHours[kPetCarePaces] = {24, 8, 3};
-constexpr double kPetCareShare[kPetCares] = {0.5, 1, 1.2, 0.85, 1.25};
-// What looking after her gives: an action (and energy with it), a second
-// of petting, a fruit or a drop caught in a game, a round played.
-constexpr float kPetCareGift = 30;
-constexpr float kPetCareGiftEnergy = 6;
-constexpr float kPetCarePetting = 2.5f;
-constexpr float kPetCareBite = 4;
-constexpr float kPetCarePlayed = 6;
-// Her fun (with her games on): moping under kPetFunMoping (bored under
-// kPetCareLow); what a round of a game gives (more for a longer round and a
-// good result, see PetFunForRound), a second of petting, a tap, a second of
-// dancing to music.
-constexpr float kPetFunMoping = 12;
-constexpr float kPetFunRound = 18;
-constexpr float kPetFunLong = 14;
-constexpr float kPetFunGood = 10;
-constexpr float kPetFunRoundMost = 40;
-constexpr float kPetFunPetting = 0.5f;
-constexpr float kPetFunTap = 1.5f;
-constexpr float kPetFunDance = 0.002f;
-// Kept this often at most while she's seen, and at once on what matters
-// (an action, her panel closing, the session locked, the island going).
-constexpr double kPetCareSaveSeconds = 600;
-// Where it's kept: the values (see PetCareEncode), her first day (a day
-// number, see PetDay) and her games' records (see PetGames).
-constexpr WCHAR kPetCareKey[] = L"petCare";
-constexpr WCHAR kPetSinceKey[] = L"petSince";
-constexpr WCHAR kPetRecordsKey[] = L"petGameRecords";
-
-// `values` after `seconds` of care at `pace`.
-PetCareValues PetCareDecay(PetCareValues values, double seconds, int pace) {
-    const double perSecond =
-        (kPetCareFull - kPetCareLow) /
-        (kPetCareHours[std::clamp(pace, 0, kPetCarePaces - 1)] * 3600);
-    for (int i = 0; i < kPetCares; i++) {
-        const float drop =
-            (float)(perSecond * kPetCareShare[i] * std::max(seconds, 0.0));
-        values[i] =
-            std::max(std::min(values[i], kPetCareFloor), values[i] - drop);
-    }
-    return values;
-}
-
-// "PC2|1000|820|640|990|700": the values in tenths (energy, food, water,
-// love, fun).
-std::wstring PetCareEncode(const PetCareValues& values) {
-    std::wstring text = L"PC2";
-    for (float value : values) {
-        text += L'|';
-        text += std::to_wstring(
-            std::lround(std::clamp(value, 0.0f, kPetCareFull) * 10));
-    }
-    return text;
-}
-
-// False (and `out` left as it is) for anything else. Kept before her fun
-// ("PC1", four values): her fun starts full.
-bool PetCareDecode(const std::wstring& text, PetCareValues* out) {
-    const bool before = text.starts_with(L"PC1|");
-    if (!before && !text.starts_with(L"PC2|")) {
-        return false;
-    }
-    const int count = before ? kPetFun : kPetCares;
-    PetCareValues values{};
-    values[kPetFun] = kPetCareFull;
-    size_t at = 4;
-    for (int i = 0; i < count; i++) {
-        const size_t end = text.find(L'|', at);
-        if ((end == std::wstring::npos) != (i == count - 1)) {
-            return false;
-        }
-        const size_t length =
-            end == std::wstring::npos ? text.size() - at : end - at;
-        if (length < 1 || length > 4) {
-            return false;
-        }
-        int tenths = 0;
-        for (size_t k = at; k < at + length; k++) {
-            if (text[k] < L'0' || text[k] > L'9') {
-                return false;
-            }
-            tenths = tenths * 10 + (text[k] - L'0');
-        }
-        if (tenths > 1000) {
-            return false;
-        }
-        values[i] = tenths / 10.0f;
-        at = end + 1;
-    }
-    *out = values;
-    return true;
-}
-
-// What she asks for: the lowest of food, water and love under kPetCareLow;
-// else, with her fun looked after (`fun`: her games on), bored under it and
-// moping under kPetFunMoping. (Energy never asks.)
-PetNeed PetCareNeedOf(const PetCareValues& values, bool fun = false) {
-    int lowest = -1;
-    for (int kind : {kPetFood, kPetWater, kPetLove}) {
-        if (values[kind] < kPetCareLow &&
-            (lowest < 0 || values[kind] < values[lowest])) {
-            lowest = kind;
-        }
-    }
-    if (lowest < 0 && fun && values[kPetFun] < kPetCareLow) {
-        return values[kPetFun] < kPetFunMoping ? PetNeed::Moping
-                                               : PetNeed::Bored;
-    }
-    return lowest == kPetFood    ? PetNeed::Hungry
-           : lowest == kPetWater ? PetNeed::Thirsty
-           : lowest == kPetLove  ? PetNeed::Lonely
-                                 : PetNeed::None;
-}
-
-// The fun a round of her games gives: more the longer it lasted (`seconds`,
-// up to a minute counts) and for a good result, up to kPetFunRoundMost.
-float PetFunForRound(double seconds, bool good) {
-    return std::min(kPetFunRoundMost,
-                    kPetFunRound +
-                        kPetFunLong * (float)(std::clamp(seconds, 0.0, 60.0) /
-                                              60) +
-                        (good ? kPetFunGood : 0.0f));
-}
-
-// The hours of PC use her fun took to go down to `fun` at `pace` (her
-// reason in her panel: "nobody has played with her for 6 h"), 1 at least.
-int PetFunIdleHours(float fun, int pace) {
-    const double perHour =
-        (kPetCareFull - kPetCareLow) /
-        kPetCareHours[std::clamp(pace, 0, kPetCarePaces - 1)] *
-        kPetCareShare[kPetFun];
-    return std::max(
-        1, (int)std::lround(std::max(0.0f, kPetCareFull - fun) / perHour));
-}
-
-// A day's number (days since 1601), for "together for N days".
-int PetDay(const SYSTEMTIME& local) {
-    SYSTEMTIME day = local;
-    day.wHour = day.wMinute = day.wSecond = day.wMilliseconds = 0;
-    FILETIME file;
-    if (!SystemTimeToFileTime(&day, &file)) {
-        return 0;
-    }
-    const ULONGLONG ticks =
-        ((ULONGLONG)file.dwHighDateTime << 32) | file.dwLowDateTime;
-    return (int)(ticks / 864000000000ULL);
-}
-
-int PetToday() {
-    SYSTEMTIME now;
-    GetLocalTime(&now);
-    return PetDay(now);
-}
-
-// Since her first day (`since`, 0 unknown) to `today`.
-std::wstring PetTogetherText(int since, int today) {
-    const int days = since > 0 ? std::max(0, today - since) : 0;
-    if (days == 0) {
-        return Tr(L"Together since today", L"Juntas desde hoje");
-    }
-    if (days == 1) {
-        return Tr(L"Together for 1 day", L"Juntas há 1 dia");
-    }
-    return FilledText(Tr(L"Together for %s days", L"Juntas há %s dias"),
-                      {std::to_wstring(days)});
-}
-
-// Her care as it is: the values when last settled (`at`, on
-// PetCareClock), when last kept, the pace, read from where it's kept
-// (once), looked after now (by some island) and paused (the session
-// locked).
-struct PetCareState {
-    PetCareValues values{kPetCareFull, kPetCareFull, kPetCareFull,
-                         kPetCareFull, kPetCareFull};
-    double at = 0;
-    double savedAt = 0;
-    int pace = 0;
-    bool loaded = false;
-    bool running = false;
-    bool paused = false;
-    // Her fun looked after too (some island has her games on): without, it
-    // stays as it is.
-    bool fun = false;
-};
-PetCareState g_petCare;
-
-// Seconds the PC has been awake (its sleep and hibernation don't count).
-double PetCareClock() {
-    ULONGLONG time = 0;
-    QueryUnbiasedInterruptTime(&time);
-    return time / 1e7;
-}
-
-// The values now: gone down since they were settled, while looked after.
-PetCareValues PetCareNow() {
-    if (!g_petCare.running || g_petCare.paused) {
-        return g_petCare.values;
-    }
-    PetCareValues values = PetCareDecay(
-        g_petCare.values, PetCareClock() - g_petCare.at, g_petCare.pace);
-    if (!g_petCare.fun) {
-        values[kPetFun] = g_petCare.values[kPetFun];
-    }
-    return values;
-}
-
-void PetCareSettle() {
-    g_petCare.values = PetCareNow();
-    g_petCare.at = PetCareClock();
-}
-
-void PetCareLoad() {
-    if (!g_petCare.loaded) {
-        g_petCare.loaded = true;
-        PetCareDecode(GetStringValueIn(kPetCareKey, 64), &g_petCare.values);
-    }
-}
-
-// Kept (settled first), while she's looked after.
-void PetCareSave() {
-    if (!g_petCare.running) {
-        return;
-    }
-    PetCareSettle();
-    Wh_SetStringValue(kPetCareKey, PetCareEncode(g_petCare.values).c_str());
-    g_petCare.savedAt = PetCareClock();
-}
-
-// Given some (an action, petting, a game), up to full; kept later.
-void PetCareGive(int kind, float amount) {
-    if (!g_petCare.running) {
-        return;
-    }
-    PetCareSettle();
-    g_petCare.values[kind] =
-        std::min(kPetCareFull, g_petCare.values[kind] + amount);
-}
-
-// The session's lock and unlock told to `window` (WM_WTSSESSION_CHANGE),
-// or not any more; wtsapi32 loaded the first time it's needed.
-bool WatchSessionLock(HWND window, bool on) {
-    using Register_t = BOOL(WINAPI*)(HWND, DWORD);
-    using Unregister_t = BOOL(WINAPI*)(HWND);
-    static const HMODULE wts = LoadLibraryEx(L"wtsapi32.dll", nullptr,
-                                             LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!wts) {
-        return false;
-    }
-    if (on) {
-        auto watch = (Register_t)GetProcAddress(
-            wts, "WTSRegisterSessionNotification");
-        // (NOTIFY_FOR_THIS_SESSION.)
-        return watch && watch(window, 0);
-    }
-    auto unwatch =
-        (Unregister_t)GetProcAddress(wts, "WTSUnRegisterSessionNotification");
-    return unwatch && unwatch(window);
-}
-
-// What she says in her panel: a pool of lines for each mood and each
-// emotion (English and Portuguese here, the other languages in the texts'
-// tables). One is picked at random, never the one before, and it changes
-// with her mood or emotion, or every kPetLineSeconds.
-enum class PetLineKey {
-    Idle,
-    Music,
-    Notify,
-    Focus,
-    Cpu,
-    Ram,
-    Gpu,
-    Tired,
-    Sleep,
-    SleepQuiet,
-    Hungry,
-    Thirsty,
-    Lonely,
-    Holding,
-    Bored,
-    Moping,
-    Smile,
-    Giggle,
-    Proud,
-    Angry,
-    Frustrated,
-    Startled,
-    Sad,
-    Yawn,
-    Sneeze,
-    Curious,
-    Bliss,
-    Count
-};
-
-struct PetLine {
-    PCWSTR english;
-    PCWSTR portuguese;
-};
-constexpr PetLine kPetLinesIdle[] = {
-    {L"Keeping an eye on you.", L"De olho em você."},
-    {L"Just watching…", L"Só observando…"},
-    {L"Counting the pixels on your screen.", L"Contando os pixels da tela."},
-    {L"All quiet here.", L"Tudo calmo por aqui."},
-    {L"Thinking about nothing. On purpose.",
-     L"Pensando em nada. De propósito."},
-    {L"Glowing in my little corner.", L"Brilhando no meu cantinho."},
-    {L"Are you working or just pretending?",
-     L"Você tá trabalhando ou fingindo?"},
-};
-constexpr PetLine kPetLinesMusic[] = {
-    {L"This one's good!", L"Essa é boa!"},
-    {L"Don't stop now!", L"Não para, não!"},
-    {L"Turn it up, I know this one.", L"Aumenta que essa eu sei."},
-    {L"My moves are sharp today.", L"Meus passos estão afiados hoje."},
-};
-constexpr PetLine kPetLinesNotify[] = {
-    {L"Something just came in!", L"Chegou coisa nova!"},
-    {L"Ooh, a notification!", L"Ui, uma notificação!"},
-};
-constexpr PetLine kPetLinesFocus[] = {
-    {L"Shh… focus mode.", L"Shh… modo foco."},
-    {L"Focused right along with you.", L"Concentrada junto com você."},
-    {L"No distractions.", L"Nada de distração."},
-};
-constexpr PetLine kPetLinesCpu[] = {
-    {L"It's getting hot in here, huh?", L"Tá quente aqui, hein?"},
-    {L"The processor is sweating. So am I.",
-     L"O processador tá suando. Eu também."},
-};
-constexpr PetLine kPetLinesRam[] = {
-    {L"My head is so full right now.", L"Tô cheia de coisa na cabeça."},
-    {L"The memory is packed!", L"A memória tá lotada!"},
-};
-constexpr PetLine kPetLinesGpu[] = {
-    {L"The graphics card is flying!", L"A placa de vídeo tá voando!"},
-    {L"Spinning like crazy.", L"Girando a mil."},
-};
-constexpr PetLine kPetLinesTired[] = {
-    {L"Low battery… same here.", L"Bateria fraca… eu também."},
-    {L"Plug me in?", L"Me liga na tomada?"},
-};
-constexpr PetLine kPetLinesSleep[] = {
-    {L"Zzz… come back soon.", L"Zzz… volta logo."},
-    {L"Dreaming of pixels.", L"Sonhando com pixels."},
-};
-constexpr PetLine kPetLinesSleepQuiet[] = {
-    {L"Zzz… Do not disturb is on.", L"Zzz… o Não perturbe tá ligado."},
-    {L"Shh, nobody wakes me up now.", L"Shh, agora ninguém me acorda."},
-};
-constexpr PetLine kPetLinesHungry[] = {
-    {L"A little fruit would be nice.", L"Uma frutinha cairia bem."},
-    {L"My tummy is rumbling.", L"Barriguinha roncando."},
-};
-constexpr PetLine kPetLinesThirsty[] = {
-    {L"A sip of water?", L"Um golinho de água?"},
-    {L"I'm drying up here.", L"Tô secando aqui."},
-};
-constexpr PetLine kPetLinesLonely[] = {
-    {L"Nobody has talked to me in a while.",
-     L"Faz tempo que ninguém fala comigo."},
-    {L"A cuddle, just one?", L"Um carinho, só um?"},
-};
-constexpr PetLine kPetLinesHolding[] = {
-    {L"Got your file. I'll hold it.", L"Peguei o seu arquivo. Eu seguro."},
-    {L"Drop it, I've got it.", L"Pode soltar, eu levo."},
-};
-constexpr PetLine kPetLinesBored[] = {
-    {L"Let's play?", L"Vamos brincar?"},
-    {L"I'm bored…", L"Tô entediada…"},
-    {L"Nothing to do around here.", L"Nada pra fazer por aqui."},
-};
-constexpr PetLine kPetLinesMoping[] = {
-    {L"Nobody plays with me anymore…", L"Ninguém mais brinca comigo…"},
-    {L"Just one little game?", L"Só um joguinho?"},
-};
-constexpr PetLine kPetLinesSmile[] = {
-    {L"Hehe.", L"Hehe."},
-    {L"I like it!", L"Gostei!"},
-};
-constexpr PetLine kPetLinesGiggle[] = {
-    {L"Hihi!", L"Hihi!"},
-    {L"Stop, that tickles!", L"Para, que faz cócegas!"},
-};
-constexpr PetLine kPetLinesProud[] = {
-    {L"Nailed it!", L"Arrasei!"},
-    {L"Mission accomplished.", L"Missão cumprida."},
-};
-constexpr PetLine kPetLinesAngry[] = {
-    {L"Hey! That hurt.", L"Ei! Isso doeu."},
-    {L"Stop poking me!", L"Para de cutucar!"},
-    {L"Hmph.", L"Hmpf."},
-};
-constexpr PetLine kPetLinesFrustrated[] = {
-    {L"Ugh.", L"Aff."},
-    {L"This isn't working.", L"Assim não dá."},
-    {L"I give up. For today.", L"Desisto. Por hoje."},
-};
-constexpr PetLine kPetLinesStartled[] = {
-    {L"Whoa!", L"Opa!"},
-    {L"I got such a fright!", L"Que susto!"},
-};
-constexpr PetLine kPetLinesSad[] = {
-    {L"Where did the internet go?", L"Cadê a internet?"},
-    {L"I'm all alone…", L"Fiquei sozinha…"},
-};
-constexpr PetLine kPetLinesYawn[] = {
-    {L"Yaaawn… so sleepy.", L"Aaah… que soneca."},
-    {L"Oops, I yawned.", L"Ops, bocejei."},
-};
-constexpr PetLine kPetLinesSneeze[] = {
-    {L"Ah… ah… achoo!", L"Ah… ah… atchim!"},
-    {L"Excuse me!", L"Com licença!"},
-};
-constexpr PetLine kPetLinesCurious[] = {
-    {L"What's that?", L"O que é isso?"},
-    {L"Hmm, interesting.", L"Hmm, interessante."},
-};
-constexpr PetLine kPetLinesBliss[] = {
-    {L"On cloud nine…", L"Nas nuvens…"},
-    {L"More, more!", L"Mais, mais!"},
-};
-struct PetLinePool {
-    const PetLine* lines;
-    int count;
-};
-constexpr PetLinePool kPetLinePools[(int)PetLineKey::Count] = {
-    {kPetLinesIdle, (int)std::size(kPetLinesIdle)},
-    {kPetLinesMusic, (int)std::size(kPetLinesMusic)},
-    {kPetLinesNotify, (int)std::size(kPetLinesNotify)},
-    {kPetLinesFocus, (int)std::size(kPetLinesFocus)},
-    {kPetLinesCpu, (int)std::size(kPetLinesCpu)},
-    {kPetLinesRam, (int)std::size(kPetLinesRam)},
-    {kPetLinesGpu, (int)std::size(kPetLinesGpu)},
-    {kPetLinesTired, (int)std::size(kPetLinesTired)},
-    {kPetLinesSleep, (int)std::size(kPetLinesSleep)},
-    {kPetLinesSleepQuiet, (int)std::size(kPetLinesSleepQuiet)},
-    {kPetLinesHungry, (int)std::size(kPetLinesHungry)},
-    {kPetLinesThirsty, (int)std::size(kPetLinesThirsty)},
-    {kPetLinesLonely, (int)std::size(kPetLinesLonely)},
-    {kPetLinesHolding, (int)std::size(kPetLinesHolding)},
-    {kPetLinesBored, (int)std::size(kPetLinesBored)},
-    {kPetLinesMoping, (int)std::size(kPetLinesMoping)},
-    {kPetLinesSmile, (int)std::size(kPetLinesSmile)},
-    {kPetLinesGiggle, (int)std::size(kPetLinesGiggle)},
-    {kPetLinesProud, (int)std::size(kPetLinesProud)},
-    {kPetLinesAngry, (int)std::size(kPetLinesAngry)},
-    {kPetLinesFrustrated, (int)std::size(kPetLinesFrustrated)},
-    {kPetLinesStartled, (int)std::size(kPetLinesStartled)},
-    {kPetLinesSad, (int)std::size(kPetLinesSad)},
-    {kPetLinesYawn, (int)std::size(kPetLinesYawn)},
-    {kPetLinesSneeze, (int)std::size(kPetLinesSneeze)},
-    {kPetLinesCurious, (int)std::size(kPetLinesCurious)},
-    {kPetLinesBliss, (int)std::size(kPetLinesBliss)},
-};
-
-// The pool for a mood (asleep with Do not disturb on, it says why).
-PetLineKey PetLineKeyOfMood(PetMood mood, bool quiet) {
-    switch (mood) {
-        case PetMood::Music:
-            return PetLineKey::Music;
-        case PetMood::Notify:
-            return PetLineKey::Notify;
-        case PetMood::Focus:
-            return PetLineKey::Focus;
-        case PetMood::Cpu:
-            return PetLineKey::Cpu;
-        case PetMood::Ram:
-            return PetLineKey::Ram;
-        case PetMood::Gpu:
-            return PetLineKey::Gpu;
-        case PetMood::Tired:
-            return PetLineKey::Tired;
-        case PetMood::Sleep:
-            return quiet ? PetLineKey::SleepQuiet : PetLineKey::Sleep;
-        case PetMood::Hungry:
-            return PetLineKey::Hungry;
-        case PetMood::Thirsty:
-            return PetLineKey::Thirsty;
-        case PetMood::Lonely:
-            return PetLineKey::Lonely;
-        case PetMood::Holding:
-            return PetLineKey::Holding;
-        case PetMood::Bored:
-            return PetLineKey::Bored;
-        case PetMood::Moping:
-            return PetLineKey::Moping;
-        default:
-            return PetLineKey::Idle;
-    }
-}
-
-// An emotion over her mood speaks in its own pool; the first one playing
-// in this order is the one heard.
-struct PetEmotionLine {
-    PetEmotion emotion;
-    PetLineKey key;
-};
-constexpr PetEmotionLine kPetEmotionLines[] = {
-    {PetEmotion::Angry, PetLineKey::Angry},
-    {PetEmotion::Frustrated, PetLineKey::Frustrated},
-    {PetEmotion::Startled, PetLineKey::Startled},
-    {PetEmotion::Bliss, PetLineKey::Bliss},
-    {PetEmotion::Proud, PetLineKey::Proud},
-    {PetEmotion::Sad, PetLineKey::Sad},
-    {PetEmotion::Yawn, PetLineKey::Yawn},
-    {PetEmotion::Sneeze, PetLineKey::Sneeze},
-    {PetEmotion::Curious, PetLineKey::Curious},
-    {PetEmotion::Giggle, PetLineKey::Giggle},
-    {PetEmotion::Smile, PetLineKey::Smile},
-};
-
-// A line of a pool other than `last` (-1: any), from the random `random`.
-int PetLinePick(int count, int last, uint32_t& random) {
-    if (count <= 1) {
-        return 0;
-    }
-    const bool skip = last >= 0 && last < count;
-    const int range = skip ? count - 1 : count;
-    int pick = std::clamp((int)(PetRandom(random) * range), 0, range - 1);
-    if (skip && pick >= last) {
-        pick++;
-    }
-    return pick;
-}
-
-// A line in the language in use.
-std::wstring PetLineText(PetLineKey key, int index) {
-    const PetLinePool& pool = kPetLinePools[(int)key];
-    const PetLine& line = pool.lines[std::clamp(index, 0, pool.count - 1)];
-    return Tr(line.english, line.portuguese);
-}
-
-// Clicks on her: one is a tap (she's startled); three within kPetTapSeconds
-// make her angry. While she's angry more clicks keep her so (Hold: her
-// anger lasts on) and four quick ones frustrate her; while frustrated,
-// clicks keep her so. `taps` keeps the times of the clicks that still count.
-enum class PetTap { Startle, Anger, Frustrate, Hold };
-constexpr double kPetTapSeconds = 1.5;
-constexpr int kPetTapsToAnger = 3;
-constexpr int kPetTapsToFrustrate = 4;
-PetTap PetTapNext(std::vector<double>& taps,
-                  double now,
-                  bool angry,
-                  bool frustrated) {
-    std::erase_if(taps,
-                  [now](double at) { return now - at >= kPetTapSeconds; });
-    taps.push_back(now);
-    if (frustrated) {
-        return PetTap::Hold;
-    }
-    if (angry) {
-        if ((int)taps.size() >= kPetTapsToFrustrate) {
-            taps.clear();
-            return PetTap::Frustrate;
-        }
-        return PetTap::Hold;
-    }
-    if ((int)taps.size() >= kPetTapsToAnger) {
-        taps.clear();
-        return PetTap::Anger;
-    }
-    return PetTap::Startle;
-}
-
-// Petted for kPetBlissAfter seconds on end she melts, and not again for
-// kPetBlissEvery.
-constexpr double kPetBlissAfter = 2.5;
-constexpr double kPetBlissEvery = 8;
-bool PetBlissDue(double petted, double now, double lastBliss) {
-    return petted > kPetBlissAfter && now - lastBliss > kPetBlissEvery;
-}
-
-// A vial's glow in its canvas (`width` x `height`): round, at the liquid's
-// level (kept between the capsule's ends) and fading out before the
-// canvas' nearest edge, so no edge of a square shows. `top` and `tall` are
-// the capsule's, `level` the liquid's, all from the canvas' top.
-struct PetGlowShape {
-    float y;
-    float radius;
-};
-PetGlowShape PetVialGlow(float width,
-                         float height,
-                         float top,
-                         float tall,
-                         float level,
-                         float scale) {
-    const float low = top + 12 * scale;
-    const float high = std::max(low, top + tall - 12 * scale);
-    const float y = std::clamp(level + 8 * scale, low, high);
-    return {y, std::max(0.0f, std::min({width / 2, y, height - y}) - 1)};
-}
-
-// A view of the panel as the views slide (`v`: 0 her, 1 the games): the
-// home goes out to the left and the games come in from the right, each
-// fading, over a share of its width.
-struct PetViewPose {
-    float x;
-    float alpha;
-};
-constexpr float kPetViewSlide = 0.12f;
-PetViewPose PetViewAt(bool games, float v, float width) {
-    v = std::clamp(v, 0.0f, 1.0f);
-    if (games) {
-        return {kPetViewSlide * width * (1 - v),
-                std::clamp((v - 0.2f) / 0.8f, 0.0f, 1.0f)};
-    }
-    return {-kPetViewSlide * width * v, std::clamp(1 - v * 1.4f, 0.0f, 1.0f)};
-}
-
-// How much of a tab [from, to] the picked tab's pill [pillFrom, pillTo]
-// covers (0 to 1): the label turns dark as the pill slides under it.
-float PetTabCover(float from, float to, float pillFrom, float pillTo) {
-    if (to <= from) {
-        return 0;
-    }
-    return std::clamp(
-        (std::min(to, pillTo) - std::max(from, pillFrom)) / (to - from), 0.0f,
-        1.0f);
-}
-
-// Dark or white letters on her color.
-D2D1_COLOR_F PetInkOn(D2D1_COLOR_F color) {
-    const float light =
-        color.r * 0.2126f + color.g * 0.7152f + color.b * 0.0722f;
-    return light > 0.55f ? D2D1_COLOR_F{0.03f, 0.09f, 0.09f, 1}
-                         : D2D1_COLOR_F{1, 1, 1, 1};
-}
-
-// The icon of a button pressed (`k` 0 to 1 over kPetPopSeconds): squeezed
-// and tilted, then springing back a little past its size; Play wiggles.
-// `turn` in degrees.
-constexpr double kPetPopSeconds = 0.5;
-void PetPopPose(bool wiggle, double k, float* scale, float* turn) {
-    k = std::clamp(k, 0.0, 1.0);
-    if (wiggle) {
-        static constexpr float kAt[] = {0, 0.25f, 0.5f, 0.75f, 1};
-        static constexpr float kTurn[] = {0, -14, 12, -6, 0};
-        static constexpr float kSize[] = {1, 1.1f, 1.1f, 1, 1};
-        const int i = std::min(3, (int)(k / 0.25));
-        const float t = (float)PetEase((k - kAt[i]) / 0.25);
-        *turn = kTurn[i] + (kTurn[i + 1] - kTurn[i]) * t;
-        *scale = kSize[i] + (kSize[i + 1] - kSize[i]) * t;
-        return;
-    }
-    if (k < 0.3) {
-        *scale = 1 - 0.35f * (float)(k / 0.3);
-        *turn = -10 * (float)(k / 0.3);
-        return;
-    }
-    // (Out with a small overshoot.)
-    const double u = (k - 0.3) / 0.7 - 1;
-    const float back = (float)(1 + 2.70158 * u * u * u + 1.70158 * u * u);
-    *scale = 0.65f + 0.35f * back;
-    *turn = -10 * (1 - back);
-}
-
-// Her panel: big, petted with the mouse and tapped (a click startles her,
-// three anger her); her name, the days together and a line of what she says;
-// her care's four vials and the actions (the icon flies to her and she
-// reacts as it lands); and her games (see PetGames) in a view of their own.
-// The two views slide into each other while the panel stretches to the
-// other's size. Frames only while something moves (see AnimateContents);
-// while it's open, a look each kPetPollMs (the mouse, a blink due, her mood,
-// her line, the memory game's clock), like PetTick.
-constexpr float kPetPanelWidth = 640;
-constexpr float kPetPanelGamesWidth = 820;
-// Her panel's scale on a work area `wide` x `tall` pixels: the scale asked,
-// smaller when the games' width or the taller view (heights in DIPs) wouldn't
-// fit, down to 60% of it.
-float PetPanelFit(float scale,
-                  float wide,
-                  float tall,
-                  float homeDips,
-                  float gamesDips) {
-    if (wide <= 0 || tall <= 0) {
-        return scale;
-    }
-    const float fit =
-        std::min((wide - 24 * scale) / kPetPanelGamesWidth,
-                 (tall - 110 * scale) / std::max(homeDips, gamesDips));
-    return std::clamp(fit, scale * 0.6f, scale);
-}
-constexpr float kPetPanelPad = 20;
-// Her box, the games' stage (its height) and the column beside it (its
-// width), an action button, a vial's canvas and a record's row (scale 1).
-constexpr float kPetPanelPet = 150;
-constexpr float kPetPanelStage = 392;
-constexpr float kPetPanelSide = 232;
-constexpr float kPetPanelAct = 68;
-constexpr float kPetVialWidth = 64;
-constexpr float kPetVialHeight = 104;
-constexpr float kPetPanelRow = 25;
-// An action's icon flies this long; a button's ring glows this long; the
-// vials' light keeps moving this long after the mouse moved in the panel.
-constexpr double kPetFlySeconds = 0.64;
-constexpr double kPetGlowSeconds = 0.6;
-constexpr double kPetPanelLively = 4;
-// Her line changes after this long; it fades out and in with a short lift
-// (kPetLineOut and kPetLineIn); a tap's answer is heard this long.
-constexpr double kPetLineSeconds = 12;
-constexpr double kPetLineOut = 0.22;
-constexpr double kPetLineIn = 0.25;
-constexpr double kPetForcedSeconds = 2;
-// The views slide over this long; a game picked comes up and each record
-// slides in after the one before it.
-constexpr double kPetViewSeconds = 0.42;
-constexpr double kPetStageSeconds = 0.45;
-constexpr double kPetRowSeconds = 0.35;
-constexpr double kPetRowGap = 0.06;
-// The look while open (a timer of the panel's window).
-constexpr UINT_PTR kPetPanelTimerId = 1;
-// Why she is as she is (see PetPanel::DrawWhy): a row's height (DIPs), the
-// time a new reason takes to fade in, a new row to come in.
-constexpr float kPetWhyRow = 21;
-constexpr double kPetWhyFade = 0.3;
-constexpr double kPetWhySlide = 0.35;
-// The vials' colors (energy, food, water, love, fun: play's) and the
-// actions' (food, water, love, play).
-constexpr UINT32 kPetVialColors[kPetCares] = {0xFFD166, 0xFF8A5C, 0x59B8FF,
-                                              0xFF6F9C, 0xB48CFF};
-constexpr UINT32 kPetActColors[4] = {0xFF8A5C, 0x59B8FF, 0xFF6F9C, 0xB48CFF};
-
-class PetPanel : public Panel {
-    // (On a screen narrower or shorter than its views, with a margin and
-    // the pill's room, the whole panel is drawn smaller to fit, down to
-    // 60%: the games' view is the widest, the taller view the tallest.)
-    float FitScale(float scale) const override {
-        return PetPanelFit(scale, (float)(m_workRect.right - m_workRect.left),
-                           (float)(m_workRect.bottom - m_workRect.top),
-                           m_homeDips, m_gamesDips);
-    }
-    // Each view's height in DIPs (see LayoutHome, LayoutGames), until laid
-    // out what they usually are.
-    float m_homeDips = 520;
-    float m_gamesDips = 480;
-   protected:
-    void Prepare(float scale) override;
-    void OnOpen() override;
-    void OnClose() override;
-    // (Input drawn with the next frame: the actions animate.)
-    bool DeferInputDraw() const override { return true; }
-    bool OnMouseMove(POINT pt) override;
-    bool OnMouseLeave() override;
-    bool OnMouseDown(POINT pt) override;
-    bool OnMouseUp(POINT pt) override;
-    bool OnKey(WPARAM key) override;
-    bool OnTimer(UINT_PTR id) override;
-    bool AnimateContents(double dt) override;
-    void Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush) override;
-
-   private:
-    enum class Act { Food, Water, Love, Play };
-    // What's under the mouse: nothing, the close button, her, the games'
-    // back button, stage and Play button, an action (kHitAct + its index) or
-    // a game's tab (kHitTab + the game).
-    static constexpr int kHitNone = -1;
-    static constexpr int kHitClose = 0;
-    static constexpr int kHitPet = 1;
-    static constexpr int kHitBack = 2;
-    static constexpr int kHitStage = 3;
-    static constexpr int kHitPlay = 4;
-    static constexpr int kHitAct = 10;
-    static constexpr int kHitTab = 20;
-    struct ActButton {
-        Act act;
-        D2D1_RECT_F rect;
-        double popAt;
-    };
-    struct Fly {
-        Act act;
-        D2D1_POINT_2F from;
-        double at;
-    };
-
-    bool CareShown() const;
-    bool FunShown() const;
-    winrt::com_ptr<IDWriteTextLayout> Text(const std::wstring& text,
-                                           IDWriteTextFormat* format,
-                                           float width,
-                                           float height,
-                                           bool wrap) const;
-    void Layout();
-    void LayoutHome();
-    void LayoutGames();
-    void LayoutGameTexts();
-    void UseViewSize();
-    D2D1_POINT_2F PetCenter() const {
-        return {(m_petBox.left + m_petBox.right) / 2,
-                (m_petBox.top + m_petBox.bottom) / 2 + 4 * m_scale};
-    }
-    float PetSize() const { return (m_petBox.bottom - m_petBox.top) * 0.7f; }
-    D2D1_POINT_2F IconCenter(const ActButton& button) const {
-        return {(button.rect.left + button.rect.right) / 2,
-                button.rect.top + 24 * m_scale};
-    }
-    D2D1_SIZE_F StageSize() const {
-        return {m_stage.right - m_stage.left, m_stage.bottom - m_stage.top};
-    }
-    // The view the panel is going to, slid by now: a point of the panel
-    // seen in its own coordinates.
-    POINT InView(POINT pt) const;
-    int HitTest(POINT pt) const;
-    void StepPet(double now);
-    bool StepLine(double now);
-    PetLineKey LineKeyNow(double now) const;
-    void Feel(double now,
-              PetEmotion emotion,
-              double life,
-              PetSound sound,
-              PetLineKey line);
-    void Tap(double now);
-    void Press(int hit);
-    void Land(Act act, double now);
-    void ShowGames(bool games);
-    void SelectGame(int game);
-    void StartRound(double now);
-    void TellBeat();
-    void AfterGameInput(double now);
-    void TakeGameNews(double now);
-    void SnapIndicator();
-    bool StepIndicator(double dt);
-    void MakeIcons(ID2D1RenderTarget* target);
-    void MakeTargetResources(ID2D1RenderTarget* target);
-    void DrawIcon(ID2D1RenderTarget* target,
-                  ID2D1SolidColorBrush* brush,
-                  Act act,
-                  D2D1_POINT_2F center,
-                  float size,
-                  float turn,
-                  float opacity);
-    void DrawVial(ID2D1RenderTarget* target,
-                  ID2D1SolidColorBrush* brush,
-                  int kind,
-                  const D2D1_RECT_F& box,
-                  double now);
-    void DrawView(ID2D1RenderTarget* target,
-                  ID2D1SolidColorBrush* brush,
-                  double now,
-                  bool games,
-                  float x,
-                  float alpha);
-    void DrawMain(ID2D1RenderTarget* target,
-                  ID2D1SolidColorBrush* brush,
-                  double now);
-    void DrawGames(ID2D1RenderTarget* target,
-                   ID2D1SolidColorBrush* brush,
-                   double now);
-    void DrawSide(ID2D1RenderTarget* target,
-                  ID2D1SolidColorBrush* brush,
-                  double now);
-    bool UpdateWhy(double now);
-    void DrawWhy(ID2D1RenderTarget* target,
-                 ID2D1SolidColorBrush* brush,
-                 double now);
-    static void DrawGamePet(void* host,
-                            ID2D1RenderTarget* target,
-                            D2D1_POINT_2F center,
-                            float h,
-                            float lookX,
-                            float lookY,
-                            PetGamePose pose);
-
-    // Her (the panel's own), as last stepped, and her mood then.
-    PetAnim m_pet;
-    double m_steppedAt = 0;
-    PetMood m_mood = PetMood::Idle;
-    // The mouse last moving over her, and in the panel (the vials' light
-    // moves until m_livelyUntil); the last "z" asleep.
-    double m_strokeAt = -10;
-    double m_livelyUntil = 0;
-    double m_sleepPicture = 0;
-    // How long she has been petted, and the last time it melted her.
-    double m_strokeTime = 0;
-    double m_blissAt = -10;
-    // The clicks on her that still count (see PetTapNext).
-    std::vector<double> m_taps;
-    // What she says: the pool, the line in it and its text, which line is
-    // waiting while the old one fades out (m_lineSwapAt: when that began,
-    // -10 none; m_lineSwapped: the new one is in), since when this one is
-    // up, and the answer to a tap (it speaks for a moment, see
-    // kPetForcedSeconds).
-    PetLineKey m_lineKey = PetLineKey::Count;
-    int m_lineIndex = -1;
-    std::wstring m_lineText;
-    std::wstring m_linePending;
-    double m_lineAt = 0;
-    double m_lineSwapAt = -10;
-    bool m_lineSwapped = true;
-    uint32_t m_lineRandom = 0x2545F491;
-    PetLineKey m_forcedLine = PetLineKey::Count;
-    double m_forcedAt = -10;
-    // Why she is as she is (see UpdateWhy): her mood's reason now, the one
-    // before (fading out) and when it changed; the log's change shown and
-    // when it came in (its newest row sliding in); where it is.
-    std::wstring m_nowText;
-    std::wstring m_nowBefore;
-    double m_nowAt = -10;
-    unsigned m_logSeen = 0;
-    double m_logAt = -10;
-    float m_whyTop = 0;
-    // The vials as shown (easing to the care's values) and when each was
-    // last filled (its drops and slosh).
-    PetCareValues m_shown{};
-    std::array<double, kPetCares> m_splashAt{};
-    // Her first day (see PetDay), read as it opens, and the days since.
-    int m_since = 0;
-    std::wstring m_age;
-    int m_hover = kHitNone;
-    int m_pressed = kHitNone;
-    std::vector<ActButton> m_acts;
-    std::vector<Fly> m_flies;
-    // Play pressed: the games' view opens after its wiggle.
-    double m_playAt = 0;
-    // The games' view (going to it, and how far it has slid in: 0 her, 1 the
-    // games), the game picked, its engine, her there (see DrawGamePet) and
-    // the records read once.
-    bool m_gamesView = false;
-    double m_view = 0;
-    double m_viewVelocity = 0;
-    int m_game = 0;
-    PetGames m_games;
-    PetAnim m_gamePet;
-    double m_gameSteppedAt = 0;
-    // The tabs' pill (where it is, how wide, and their speeds) and when a
-    // game was picked (its stage comes up, its records slide in).
-    double m_indX = 0;
-    double m_indW = 0;
-    double m_indXVelocity = 0;
-    double m_indWVelocity = 0;
-    bool m_indSnap = true;
-    double m_swapAt = -10;
-    double m_rowsAt = -10;
-    // The layout (pixels), each view in its own coordinates: her box, the
-    // texts beside her (the name, the days together, her line, the hint),
-    // the vials, the close and back buttons, the games' tabs, stage, the
-    // column beside it (title, rules, Play button, records).
-    SIZE m_homeSize{};
-    SIZE m_gamesSize{};
-    D2D1_RECT_F m_petBox{};
-    float m_textLeft = 0;
-    float m_textWidth = 0;
-    float m_nameTop = 0;
-    float m_nameWidth = 0;
-    float m_lineTop = 0;
-    float m_hintTop = 0;
-    bool m_ageInline = true;
-    std::vector<D2D1_RECT_F> m_vials;
-    D2D1_RECT_F m_close{};
-    D2D1_RECT_F m_back{};
-    D2D1_RECT_F m_tabs{};
-    std::array<D2D1_RECT_F, kPetGames> m_tabRects{};
-    D2D1_RECT_F m_stage{};
-    D2D1_RECT_F m_play{};
-    float m_sideLeft = 0;
-    float m_sideWidth = 0;
-    float m_helpTop = 0;
-    float m_infoTop = 0;
-    float m_recordsTop = 0;
-    float m_rowsTop = 0;
-    winrt::com_ptr<IDWriteTextLayout> m_nameLayout;
-    winrt::com_ptr<IDWriteTextLayout> m_ageLayout;
-    winrt::com_ptr<IDWriteTextLayout> m_hintLayout;
-    winrt::com_ptr<IDWriteTextLayout> m_lineLayout;
-    winrt::com_ptr<IDWriteTextLayout> m_titleLayout;
-    winrt::com_ptr<IDWriteTextLayout> m_helpLayout;
-    winrt::com_ptr<IDWriteTextLayout> m_noneLayout;
-    winrt::com_ptr<IDWriteTextFormat> m_nameFormat;
-    winrt::com_ptr<IDWriteTextFormat> m_textFormat;
-    winrt::com_ptr<IDWriteTextFormat> m_smallFormat;
-    winrt::com_ptr<IDWriteTextFormat> m_smallRight;
-    winrt::com_ptr<IDWriteTextFormat> m_valueFormat;
-    winrt::com_ptr<IDWriteTextFormat> m_labelFormat;
-    winrt::com_ptr<IDWriteTextFormat> m_actFormat;
-    winrt::com_ptr<IDWriteTextFormat> m_tabFormat;
-    winrt::com_ptr<IDWriteTextFormat> m_titleFormat;
-    winrt::com_ptr<IDWriteTextFormat> m_glyphFormat;
-    // The actions' icons (shapes in a 24 x 24 box, made once), and what is
-    // made on the target drawn on: the vials' liquid (lighter at its
-    // surface, deeper below) and glow brushes, their glass (made once, see
-    // DrawVial), and the layers (the vials' glass, a view fading, the stage
-    // coming up).
-    winrt::com_ptr<ID2D1Factory> m_iconFactory;
-    winrt::com_ptr<ID2D1PathGeometry> m_fruit;
-    winrt::com_ptr<ID2D1PathGeometry> m_stem;
-    winrt::com_ptr<ID2D1PathGeometry> m_drop;
-    winrt::com_ptr<ID2D1PathGeometry> m_dropShine;
-    winrt::com_ptr<ID2D1PathGeometry> m_heart;
-    winrt::com_ptr<ID2D1StrokeStyle> m_roundCaps;
-    winrt::com_ptr<ID2D1RenderTarget> m_vialTarget;
-    std::array<winrt::com_ptr<ID2D1LinearGradientBrush>, kPetCares> m_liquid;
-    std::array<winrt::com_ptr<ID2D1RadialGradientBrush>, kPetCares> m_glow;
-    std::array<winrt::com_ptr<ID2D1RoundedRectangleGeometry>, kPetCares>
-        m_glass;
-    winrt::com_ptr<ID2D1Layer> m_vialLayer;
-    winrt::com_ptr<ID2D1Layer> m_viewLayer;
-    winrt::com_ptr<ID2D1Layer> m_gameLayer;
-};
-
-////////////////////////////////////////////////////////////////////////////////
-// What the PC does, told to Faísca (islandPetReacts). Each place where the
-// island already learns of something calls Island::PetHears once; nothing
-// here watches or polls by itself.
-
-// The island's first moments and the ones after the PC wakes up are not
-// events: what it reads then (a network that was up, a drive that was there,
-// the charger's first word, a download restored) isn't news to her.
-constexpr double kPetEventQuietSeconds = 5;
-// When the PC last woke up (NowSeconds(); see WM_POWERBROADCAST).
-double g_petResumedAt = -1000;
-// How many kinds of reaction an island keeps the last time of.
-constexpr int kPetEventKinds = 16;
-static_assert((int)PetReaction::Reminder < kPetEventKinds);
-
-// Whether a reaction may go on at `now`: past the island's quiet moment
-// (`from`) and the wake-up's (`resumedAt`), and `gap` after the last one of
-// its kind (`lastAt`).
-bool PetEventOpen(double now,
-                  double from,
-                  double resumedAt,
-                  double lastAt,
-                  double gap) {
-    return now >= from && now - resumedAt >= kPetEventQuietSeconds &&
-           now - lastAt >= gap;
-}
-
-// The least time between two reactions of a kind: a volume keeps moving,
-// apps put the same picture on the clipboard again, a network flaps.
-double PetEventGap(PetReaction reaction) {
-    switch (reaction) {
-        case PetReaction::Volume:
-            return 1.5;
-        case PetReaction::Song:
-            return 2;
-        case PetReaction::Usb:
-        case PetReaction::Charger:
-        case PetReaction::WifiDown:
-        case PetReaction::WifiUp:
-            return 3;
-        default:
-            return 1;
-    }
-}
-
-// What the apps' progress did, as explorer told it (WM_APP_PROGRESS): a file
-// operation began (Windows' copy dialog is one window for copies, moves,
-// deletes and extractions, so they can't be told apart), or a download got to
-// its end (not a copy, not one that failed or went on without a value; the
-// same rule as the pill's fill, see Island::UpdateFill).
-enum class PetProgressStep { None, CopyStarted, DownloadDone };
-
-PetProgressStep PetProgressStepOf(int oldState,
-                                  int oldPermille,
-                                  bool oldCopy,
-                                  int state,
-                                  bool copy) {
-    if (!oldState && state && copy) {
-        return PetProgressStep::CopyStarted;
-    }
-    if (oldState && !state && !oldCopy &&
-        (oldState == kProgressNormal || oldState == kProgressPaused) &&
-        oldPermille >= 970) {
-        return PetProgressStep::DownloadDone;
-    }
-    return PetProgressStep::None;
-}
-
 // What was copied, read for the bubble on a thread (see
 // Island::OnClipboardChanged): an app that makes its copy only once it's
 // asked for (a big range in Excel, Remote Desktop on a slow connection)
@@ -76682,7 +68513,7 @@ class Island final : public DropTarget::Receiver {
     int MicrophoneMuted();
     void ToggleMicrophone();
     NetworkInfo QueryNetwork();
-    void OnVolumeChanged(bool levelChanged = true);
+    void OnVolumeChanged();
     // The screen's brightness for its item (see BrightnessJob): -1 until
     // it's read, or without a monitor that tells it. Read on a thread (the
     // monitors answer slowly) now and then while the item is on, set on
@@ -76992,7 +68823,6 @@ class Island final : public DropTarget::Receiver {
         UpdateWindowEvents();
         UpdateMonitorWatches();
         UpdateMediaWatch();
-        UpdateCareWatch();
     }
     // What's playing watched while some island shows any of it (see
     // UpdateMediaWatch).
@@ -77465,118 +69295,14 @@ class Island final : public DropTarget::Receiver {
     bool MusicLineWanted(bool anyApp = false) const;
     bool HiddenMusicChanged() const;
     bool m_hiddenMusic = false;
-    // (Alone: no text on the pill, only what's playing and/or the pet.)
+    // (Alone: no text on the pill, only what's playing.)
     bool m_hiddenMusicAlone = false;
     double m_musicStoppedAt = 0;
-    // Faísca (islandPet, see PetAnim): an item of the pill, and on the
-    // minimized line (islandPetLine: wanted now, on the small pill, kept as
-    // it goes back into the line like m_hiddenMusic). While one of them is
-    // seen, PetTick looks at the mouse and the PC each kPetPollMs (see
-    // UpdatePetTimer); nothing runs otherwise.
-    bool PetWanted() const;
-    bool PetHere() const;
     // The hidden Bar still shows something: the small pill with the time,
-    // its line, or the pet.
+    // or its line.
     bool BarHiddenShows() const {
-        return m_bar && (g_settings.islandHideClock || BarHidesToLine() ||
-                         PetOnLine());
+        return m_bar && (g_settings.islandHideClock || BarHidesToLine());
     }
-    bool PetPillShown() const;
-    // How see-through the small pill is with only the pet on it (no time,
-    // timer or what's playing): as the line (islandLineOpacity), times how
-    // far it's that pill (`amount`), so she can float alone at the top.
-    float PetPillSeeThrough(float amount) const {
-        if (!m_hiddenPet || m_hiddenMusic || !m_hiddenMusicAlone) {
-            return 0;
-        }
-        return std::clamp(amount, 0.0f, 1.0f) *
-               (1 - g_settings.islandLineOpacity / 100.0f);
-    }
-    // What the PC does, told to her (islandPetReacts): each source calls
-    // PetHears once; it passes the island's quiet moments and the kind's
-    // gap, then PetReact (she reacts only if she shows here). Nothing runs
-    // for it while she's off or doesn't react.
-    bool PetListens() const {
-        return g_settings.islandPet && g_settings.islandPetReacts;
-    }
-    bool PetHears(PetReaction reaction);
-    static void PetHearsAll(PetReaction reaction);
-    friend void PetHearsFileMove();
-    // The volume: the pill's glyph and percent before and after.
-    std::wstring PetVolumeKey() const;
-    void PetVolumeHeard(const std::wstring& before);
-    void PetNetworkStep();
-    void PetDeviceStep(WPARAM event, LPARAM data);
-    void PetPowerStep(const POWERBROADCAST_SETTING* setting);
-    void PetClipboardStep();
-    void PetSongStep();
-    // Music for her: what plays, from an app she dances to (PetMusicApps).
-    bool PetMusicPlaying() const {
-        return m_mediaShown.playing && PetMusicAppOn(m_mediaShown.appId);
-    }
-    void PetNoteMusicApp();
-    std::wstring m_petMusicNoted;
-    // Reactions start counting kPetEventQuietSeconds after the island
-    // starts; when each kind went on last; the internet up and the loss she
-    // was told of (so only that loss's end is told); the song last seen.
-    double m_petHearsFrom = NowSeconds() + kPetEventQuietSeconds;
-    double m_petHeardAt[kPetEventKinds] = {};
-    bool m_petNetUp = false;
-    bool m_petNetLost = false;
-    std::wstring m_petSongKey;
-    std::wstring m_petSongApp;
-    int m_petSongSource = -1;
-    // Reacting to the PC's use while it's seen (islandPetReacts): the usage
-    // thread runs for it too (see UpdateUsageWatch, OnUsage).
-    bool PetReactsNow() const {
-        return m_petTimerOn && g_settings.islandPet &&
-               g_settings.islandPetReacts;
-    }
-    void UpdatePetTimer();
-    void PetTick();
-    void StepPets(double now);
-    // One of the pets shown moving (see PetAnim::Moving): her timer then
-    // runs at kPetFrameMs.
-    bool PetsMoving(double now) const;
-    // Her ask bubble showing now (a need, see PetBubbleShown).
-    bool PetAsking(double now) const;
-    // Her mood's own pace (see PetMoodMoves): hunger's flicker only while
-    // she asks.
-    bool PetMoodPaced(double now) const;
-    // She reacted or felt something: a picture now, and her timer at her
-    // moving pace (see UpdatePetTimer).
-    void PetStirred() {
-        m_petPicture++;
-        UpdatePetTimer();
-        StartAnimating();
-    }
-    PetMood PetMoodNow(double now) const;
-    // What care asks for (see PetNeed).
-    PetNeed PetCareNeed() const;
-    // A notification came: the pet is told once the banner is away again.
-    void PetGlad();
-    // Her mood now and why, for her panel.
-    std::wstring PetMoodReason() const;
-    // A click on the pet.
-    void OpenPetPanel();
-    PetStyle PetStyleNow(float opacity) const;
-    void DrawLinePet(ID2D1RenderTarget* target,
-                     float centerX,
-                     float centerY,
-                     float opacity,
-                     float scale);
-    void DrawPillPet(ID2D1RenderTarget* target,
-                     const IslandSlot& slot,
-                     float opacity);
-    bool PetWindowWanted() const;
-    void RenderPetWindow();
-    // Her light in the pill's background (islandPetGlow, see
-    // DrawPetWash).
-    void DrawPillGlow(ID2D1RenderTarget* target,
-                      const D2D1_RECT_F& rect,
-                      float radius,
-                      ID2D1Geometry* shape,
-                      float amount);
     // The Vice theme's neon line inside a shape of the island (`shape`, a
     // notch's; else `rect` with its `radius`) along its edge facing the
     // screen's middle, as much as `amount` (see DrawViceNeon; a notch's
@@ -77603,84 +69329,6 @@ class Island final : public DropTarget::Receiver {
     // Its glow's breathing clock (seconds, never faster with the speed).
     double m_viceBreath = 0;
     bool m_viceDrawn = false;
-    // A pet drawn `reach` around `center`: its place kept for the next
-    // frame (see m_petArea).
-    void NotePetArea(ID2D1RenderTarget* target,
-                     D2D1_POINT_2F center,
-                     float reach,
-                     int kind);
-    // Her reaction to what the PC did (see PetReaction).
-    void PetReact(PetReaction reaction);
-    bool m_hiddenPet = false;
-    bool m_petTimerOn = false;
-    UINT m_petTimerMs = 0;
-    // The pill's pet and the line's: where each was last drawn (the
-    // window's pixels) and how tall.
-    PetAnim m_petPill;
-    PetAnim m_petLine;
-    D2D1_POINT_2F m_petPillCenter{};
-    D2D1_POINT_2F m_petLineCenter{};
-    float m_petPillSize = 0;
-    float m_petLineSize = 0;
-    // Her own window over the island (see PetWindowWanted): layered,
-    // the mouse going through it, owned by the island's window (so
-    // always just above it, also over a maximized app), drawn by the
-    // island's target (see RenderPetWindow); hidden otherwise. What the
-    // pill's drawing leaves for it: drawn there this time, how seen,
-    // the slot's transform (jiggling).
-    HWND m_petWnd = nullptr;
-    bool m_petWindowDrawn = false;
-    // The island's last drawing left her to her window (see Render: a
-    // frame with only her picture changed and nothing of hers in the island
-    // draws only her window then).
-    bool m_petWindowLast = false;
-    float m_petPillOpacity = 0;
-    D2D1::Matrix3x2F m_petPillTurn = D2D1::Matrix3x2F::Identity();
-    // When they were last stepped, and a picture's number for Render's key
-    // (one more each time one of them moves).
-    double m_petSteppedAt = 0;
-    unsigned m_petPicture = 0;
-    // When the island's own frames last took a picture of her (at most
-    // every kPetFrameMs, see AnimationFrame).
-    double m_petPictureAt = 0;
-    // The PC as last looked at: asleep (no mouse nor keyboard), Do not
-    // disturb and the battery low (once a second, from m_petSlowAt), a file
-    // held over the island, working hard (see PetBusy), the usage thread
-    // asked for, the visualizer's beats seen.
-    bool m_petAsleep = false;
-    bool m_petQuiet = false;
-    bool m_petTired = false;
-    double m_petSlowAt = 0;
-    bool m_petHolding = false;
-    PetBusy m_petBusy;
-    PetMood m_petBusyMood = PetMood::Idle;
-    bool m_petUsageWanted = false;
-    int m_petBeatsSeen = 0;
-    // A notification waiting for the banner to be gone; the mood; the need
-    // shown and since when (its bubble's period, see DrawPetBubble).
-    bool m_petNotifyPending = false;
-    double m_petNotifyAt = 0;
-    PetMood m_petMood = PetMood::Idle;
-    PetNeed m_petNeedShown = PetNeed::None;
-    // Since when she has been bored or moping (-1 not now; see StepPets).
-    double m_petBoredSince = -1;
-    double m_petNeedSince = 0;
-    // Asleep since, and drawn still (see PetAnim::resting).
-    double m_petSleepSince = 0;
-    bool m_petSleepStill = false;
-    // Faísca's panel (see PetPanel); the mouse as last seen on the pill
-    // (petting her there, see PetTick); her care looked after (see
-    // UpdateCareWatch), the session's lock told to the main island's window.
-    PetPanel m_petPanel;
-    POINT m_petStrokeAt{};
-    // Where the mouse was at her last step, and whether it had moved since
-    // with her eyes following it (her timer quicker, see UpdatePetTimer).
-    POINT m_petCursorSeen{};
-    bool m_petFollowing = false;
-    bool m_sessionWatched = false;
-    void UpdateCareWatch();
-    void StopCareWatch();
-    friend class PetPanel;
     void DrawHiddenMusic(ID2D1RenderTarget* target,
                          ID2D1SolidColorBrush* brush,
                          float left,
@@ -78231,7 +69879,7 @@ class Island final : public DropTarget::Receiver {
     int m_nightLightState = -1;
     // All of them, for what's done to each (one list: the const callers
     // only read through it).
-    std::array<Panel*, 27> Panels() const {
+    std::array<Panel*, 26> Panels() const {
         auto* self = const_cast<Island*>(this);
         return {&self->m_calendar,       &self->m_control,
                 &self->m_notifications,  &self->m_mediaPanel,
@@ -78245,8 +69893,7 @@ class Island final : public DropTarget::Receiver {
                 &self->m_komorebiPanel,  &self->m_recyclePanel,
                 &self->m_timerPanel,     &self->m_lyricsPanel,
                 &self->m_aiUsagePanel,   &self->m_commandsPanel,
-                &self->m_shelfPanel,     &self->m_launcherPanel,
-                &self->m_petPanel};
+                &self->m_shelfPanel,     &self->m_launcherPanel};
     }
     bool AnyPanelOpen() const {
         for (const Panel* panel : Panels()) {
@@ -78852,7 +70499,7 @@ class Island final : public DropTarget::Receiver {
     // down slowly, and its average; the last readings' levels (the newest
     // at m_vizHistoryAt) and where each bar is in its sway. With the beat:
     // its kick (going out from the middle with the level), and when the
-    // last beat came (and how many).
+    // last beat came.
     float m_vizFast = 0;
     float m_vizSlow = 0;
     std::array<float, kVizHistory> m_vizHistory{};
@@ -78860,7 +70507,6 @@ class Island final : public DropTarget::Receiver {
     std::array<double, kVizBars> m_vizPhases{0, 1.7, 3.1, 4.4, 2.3, 5.2, 0.9};
     float m_vizKick = 0;
     double m_vizBeatAt = 0;
-    int m_vizBeats = 0;
     // Where each bar goes after the last reading, the time since it, and
     // since the bars were last moved.
     std::array<float, kVizBars> m_vizTargets{};
@@ -79452,16 +71098,6 @@ class Island final : public DropTarget::Receiver {
     std::wstring m_batteryGlyph;
     std::wstring m_bellGlyph;
     std::wstring m_drawnKey;
-    // Faísca's picture when last drawn (see m_petPicture), out of the key:
-    // when only it changes, only where the pets were drawn then is drawn
-    // again (m_petArea, the window's pixels, with the kinds drawn, see
-    // kPetDrawnPill), and only while nothing else of the island moves
-    // (m_springsStill: set by AnimationFrame around its Render alone, false
-    // for every other Render).
-    std::wstring m_drawnPet;
-    RECT m_petArea{};
-    int m_petKinds = 0;
-    bool m_springsStill = false;
     // The Vice neon's flow step when last drawn, out of the key too: when
     // only it changes, only where the neon was drawn (m_neonArea, the
     // window's pixels: its shapes' bounds) is drawn again and put on the
@@ -79984,7 +71620,6 @@ void ControlPanel::OnOpen() {
     m_profileEdit = -1;
     m_profileTyping = false;
     m_profileDeleteArmed = false;
-    m_petNameTyping = false;
     m_backupStatus.clear();
     m_hover = {};
     m_dragging = false;
@@ -80468,7 +72103,6 @@ void ControlPanel::StartColorDialog(int color) {
             ? (icon >= 0 ? icon : g_customColors[kColorIcons])
         : color == kLyricsColorDialog     ? g_settings.islandLyricsOwnColor
         : color == kVisualizerColorDialog ? g_settings.islandVisualizerOwnColor
-        : color == kPetColorDialog ? g_settings.islandPetOwnColor
         : color == kViceColorDialog ? g_settings.islandViceOwnColor
         : color == kBatteryColorDialog ? g_settings.islandBatteryChargeOwnColor
         : color >= kFillColorDialog ? FillChoiceRgb(color - kFillColorDialog, 3)
@@ -80611,48 +72245,6 @@ void ControlPanel::StartAiCustomFileDialog() {
     }
     m_iconThread = StartAiCustomFileThread(m_hwnd);
     m_dialogShown = m_iconThread != nullptr;
-}
-
-// A sound file chosen for an event with Windows' file dialog (the icons'
-// dialog thread, see FolderPickThreadProc; the answer is handled with the
-// icons', where WM_APP_FOLDER_PICKED is).
-void ControlPanel::StartPetSoundFileDialog(int sound) {
-    if (m_dialogShown) {
-        return;
-    }
-    auto* job = new FolderPickJob{
-        m_hwnd, Tr(L"A sound for this event", L"Um som para este evento"),
-        sound, {}, false, 0, true};
-    m_iconThread = StartDialogThread(FolderPickThreadProc, job);
-}
-
-// A card's source icon clicked: the island's own sound (0), the pack (1:
-// downloaded the first time, again after a failed download) or a file of
-// yours (2: the file picker, also to pick another one).
-void ControlPanel::SetPetSoundSource(int sound, int choice) {
-    PetSoundList sounds = CurrentPetSounds();
-    PetSoundSlot& slot = sounds[sound];
-    m_petSoundNote.clear();
-    if (choice == 2) {
-        StartPetSoundFileDialog(sound);
-        return;
-    }
-    const int next = choice == 1 && kPetSoundPackCount ? kPetSourcePack
-                                                       : kPetSourceNative;
-    if (next >= kPetSourcePack) {
-        const PetPackState state =
-            PetSoundPackStatus(next - kPetSourcePack).state;
-        if (slot.source == next && state != PetPackState::Failed) {
-            PetPreviewSound((PetSound)sound);
-            return;
-        }
-        RequestPetSoundPack(next - kPetSourcePack);
-    }
-    slot.source = next;
-    slot.path.clear();
-    SetPetSoundList(EncodePetSoundList(sounds));
-    PetPreviewSound((PetSound)sound);
-    Layout();
 }
 
 // Windows' icons saved into the folder (on a thread, see
@@ -82864,20 +74456,12 @@ float ControlPanel::SettingHeight(const SettingEntry& entry,
             return SettingNameHeight(entry, width) +
                    std::round((4 + (float)rows * (kLyricsAppCard + 6)) * s);
         }
-        case SettingKind::PetSounds: {
-            // Its name over its cards, one or two on a line.
-            const size_t columns = PetSoundsColumns(width, s);
-            const size_t rows = (kPetSounds + columns - 1) / columns;
-            return SettingNameHeight(entry, width) +
-                   std::round((4 + (float)rows * (kPetSoundCard + 6)) * s);
-        }
         case SettingKind::Pref:
             return beside(
                 std::round(
                     (entry.value == (int)IslandPref::AiCustom ? 156 : 52) * s),
                 34);
         case SettingKind::Shortcut:
-        case SettingKind::PetName:
             return beside(std::round(176 * s), 34);
         case SettingKind::Dock:
             return beside(std::round(150 * s), 44);
@@ -83041,37 +74625,14 @@ constexpr SliderText kSliderTexts[kIslandSliderCount] = {
      L" Media buttons panel size bigger larger "
      L"What's playing Tamanho dos botões painel de "
      L"mídia maior O que está tocando"},
-    // 25 (kSliderPetBusy)
-    {L"Working hard from", L"Trabalhando pesado a partir de", L"%",
-     L" Faísca pet busy working hard processor "
-     L"memory graphics Bichinho trabalho pesado "
-     L"processador memória"},
-    // 26 (kSliderPetSoundVolume)
-    {L"Her volume", L"O volume dela", L"%",
-     L" Faísca pet sounds volume loud quiet Bichinho "
-     L"sons volume"},
-    // 27 (kSliderPetSize)
-    {L"Her size", L"O tamanho dela", L"%",
-     L" Faísca pet size bigger smaller Bichinho "
-     L"tamanho maior menor"},
-    // 28 (kSliderViceSpeed)
+    // 25 (kSliderViceSpeed)
     {L"Neon speed", L"Velocidade do neon", L"%",
      L" Neon Vice speed fast slow strength glow strong "
      L"Velocidade rápido lento intensidade brilho forte"},
-    // 29 (kSliderViceStrength)
+    // 26 (kSliderViceStrength)
     {L"Neon strength", L"Intensidade do neon", L"%",
      L" Neon Vice speed fast slow strength glow strong "
      L"Velocidade rápido lento intensidade brilho forte"},
-    // 30 (kSliderPetRoom)
-    {L"Room on her small pill", L"Espaço na pílula pequena dela", L"%",
-     L" Faísca pet line pill width room narrow wide "
-     L"Bichinho linha pílula largura espaço estreita "
-     L"larga"},
-    // 31 (kSliderPetLineShift)
-    {L"Her height on the hidden island", L"Altura dela na ilha escondida",
-     L" px",
-     L" Faísca pet line height position lower higher down up edge glow "
-     L"Bichinho linha altura posição descer subir borda brilho"},
 };
 
 // A choice's name and its words for the search (see SettingName and
@@ -83189,16 +74750,10 @@ constexpr ChoiceText kChoiceTexts[] = {
     {kChoiceLyricsWidth, L"Longest line on the pill",
      L"Comprimento da linha na pílula", nullptr},
     {kChoiceLyricsColor, L"Lyrics color", L"Cor da letra", nullptr},
-    {kChoicePetColor, L"Her color", L"A cor dela", nullptr},
     {kChoiceViceColors, L"Neon colors", L"Cores do Neon",
      L" Neon Vice palette sunset Miami synthwave toxic "
      L"inferno own color Paleta pôr do sol tóxico cor "
      L"própria"},
-    {kChoicePetPersonality, L"Personality", L"Personalidade", nullptr},
-    {kChoicePetCarePace, L"Care pace", L"Ritmo dos cuidados",
-     L" Faísca pet care pace calm normal attentive food "
-     L"water love Bichinho cuidados ritmo calmo atento "
-     L"comida água carinho"},
     {kChoiceBatteryChargeColor, L"Charging battery color",
      L"Cor da bateria carregando",
      L" Charging battery color green accent customize "
@@ -83267,10 +74822,7 @@ std::wstring ControlPanel::SettingName(const SettingEntry& entry,
                             L"Posição (ou arraste a pílula)")
                        : Tr(L"Place", L"Posição");
         case SettingKind::LyricsApps:
-            return entry.value == 2
-                       ? Tr(L"Apps she dances to",
-                            L"Apps com que ela dan\u00e7a")
-                   : entry.value == 1
+            return entry.value == 1
                        ? Tr(L"Apps that bring the visualizer",
                             L"Apps que trazem o visualizador")
                        : Tr(L"Apps that look for lyrics",
@@ -83479,15 +75031,6 @@ std::wstring ControlPanel::SettingName(const SettingEntry& entry,
                                                          L"instalada"))
                         : std::wstring());
         }
-        case SettingKind::PetSounds:
-            return m_petSoundNote.empty()
-                       ? std::wstring(Tr(L"Sounds of each event",
-                                         L"Sons de cada evento"))
-                       : std::wstring(Tr(L"Sounds of each event",
-                                         L"Sons de cada evento")) +
-                             L" \u00B7 " + m_petSoundNote;
-        case SettingKind::PetName:
-            return Tr(L"Name", L"Nome");
         case SettingKind::Shortcut: {
             std::wstring name = Tr(L"Keys", L"Teclas");
             if (m_recordingShortcut && entry.value == m_recordingSlot) {
@@ -83545,12 +75088,6 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
          L"Os apps ouvidos tocando, também players sem os controles de "
          L"mídia do Windows; com alguns ligados, só eles o trazem. Sem "
          L"nenhum ligado, qualquer som traz"},
-        {SettingKind::LyricsApps, 2,
-         L"The apps seen playing; only the ones you check make her dance and "
-         L"react to songs. Empty until an app plays",
-         L"Os apps vistos tocando; s\u00f3 os que voc\u00ea marcar a fazem "
-         L"dan\u00e7ar e reagir \u00e0s m\u00fasicas. Vazio at\u00e9 um app "
-         L"tocar"},
         {SettingKind::AppPlaces, 0,
          L"Gives chosen apps their own icons, clock and order while they're in "
          L"front (in the Island style, their own spot too). Each style has "
@@ -83594,10 +75131,8 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
          L"Seconds the pill waits after the mouse leaves before it hides",
          L"Segundos que a pílula espera após o mouse sair antes de esconder"},
         {SettingKind::Size, 8,
-         L"How visible the thin line, or Faísca's small pill, is when the "
-         L"pill is hidden",
-         L"Quão visível é a linha fina, ou a pílula pequena da Faísca, quando "
-         L"a pílula está escondida"},
+         L"How visible the thin line is when the pill is hidden",
+         L"Quão visível é a linha fina quando a pílula está escondida"},
         {SettingKind::Size, 9,
          L"Width of the edge zone where the mouse brings the pill back",
          L"Largura da zona na borda em que o mouse traz a pílula de volta"},
@@ -83853,20 +75388,6 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
         {SettingKind::Pref, (int)IslandPref::BatteryPercent,
          L"Writes the charge level as a number next to its icon",
          L"Escreve o nível de carga como número ao lado do ícone"},
-        {SettingKind::Choice, kChoicePetColor,
-         L"Eight colors, Windows' accent or your own",
-         L"Oito cores, o destaque do Windows ou a sua"},
-        {SettingKind::Choice, kChoicePetPersonality,
-         L"How often she does something by herself while idle (looks "
-         L"around, hops, spins, stretches)",
-         L"Com que frequência ela faz algo sozinha quando está parada "
-         L"(olha em volta, pula, gira, se espreguiça)"},
-        {SettingKind::Choice, kChoicePetCarePace,
-         L"How fast her needs come back as you use the PC: calm (about "
-         L"a day), normal (8 hours) or attentive (3 hours)",
-         L"Com que rapidez ela volta a pedir enquanto você usa o PC: "
-         L"calmo (cerca de um dia), normal (8 horas) ou atento (3 "
-         L"horas)"},
         {SettingKind::Choice, kChoiceBatteryChargeColor,
          L"The battery icon's color while it charges; green is the usual, "
          L"like a phone's",
@@ -84118,11 +75639,6 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
         {SettingKind::Size, 22,
          L"The room between the bars; the item grows with it",
          L"O espaço entre as barras; o item cresce com ele"},
-        {SettingKind::Size, kSliderPetBusy,
-         L"How busy the processor, the memory or the graphics card must "
-         L"be, for 5 seconds, before she shows it",
-         L"O quanto o processador, a memória ou a placa de vídeo "
-         L"precisam trabalhar, por 5 segundos, antes que ela mostre"},
         {SettingKind::Size, kSliderViceSpeed,
          L"How fast the colors flow along the animated neon; 50% is the "
          L"usual, 100% three times as fast",
@@ -84133,38 +75649,6 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
          L"strong",
          L"A força com que o neon brilha; 50% é o normal, 100% duas vezes "
          L"mais forte"},
-        {SettingKind::Size, kSliderPetSize,
-         L"How big she is on the pill and on the line; above 100% she "
-         L"goes past the pill's edges",
-         L"O tamanho dela na pílula e na linha; acima de 100% ela passa "
-         L"das bordas da pílula"},
-        {SettingKind::Size, kSliderPetRoom,
-         L"How wide her small pill is beside her when the island is hidden",
-         L"A largura da pílula pequena em volta dela com a ilha escondida"},
-        {SettingKind::Size, kSliderPetLineShift,
-         L"How far she sits from the screen's edge when the island is "
-         L"hidden, so she and her glow fit on the screen",
-         L"O quanto ela fica longe da borda da tela com a ilha escondida, "
-         L"para ela e o brilho caberem na tela"},
-        {SettingKind::PetSounds, 0,
-         L"A card for each event: its switch, where its sound comes from "
-         L"and a play button. The three icons: the island's own sound, the "
-         L"Glass pack (25 small sound files, about 1.3 MB, downloaded once "
-         L"from jsDelivr's CDN, cdn.jsdelivr.net, the first time you pick "
-         L"it; only the files are asked for, nothing about you is sent) or "
-         L"a file of yours (.wav, .mp3...)",
-         L"Um cartão para cada evento: o interruptor, de onde vem o som e um "
-         L"botão de tocar. Os três ícones: o som da própria ilha, o pacote "
-         L"Glass (25 arquivos de som pequenos, cerca de 1,3 MB, baixados uma "
-         L"vez da CDN do jsDelivr, cdn.jsdelivr.net, na primeira vez que "
-         L"você o escolhe; só os arquivos são pedidos, nada sobre você é "
-         L"enviado) ou um arquivo seu (.wav, .mp3...)"},
-        {SettingKind::Size, kSliderPetSoundVolume,
-         L"How loud all her sounds are",
-         L"O quanto todos os sons dela tocam alto"},
-        {SettingKind::PetName, 0,
-         L"Shown under the mouse; up to 16 letters, empty is Faísca",
-         L"Aparece sob o mouse; até 16 letras, vazio é Faísca"},
         {SettingKind::Size, kSliderMediaButtons,
          L"How big the previous, play and next buttons on the pill are, "
          L"as far as the pill is tall",
@@ -84588,28 +76072,6 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
         {SettingKind::Pref, (int)IslandPref::GlazeHideEmpty,
          L"Leaves out GlazeWM workspaces that have no windows",
          L"Deixa de fora as áreas de trabalho do GlazeWM sem janelas"},
-        {SettingKind::Pref, (int)IslandPref::Pet,
-         L"A small light that lives on the pill as an item of its own: "
-         L"move it in the order like the others, in every style. Her "
-         L"eyes follow the mouse, she blinks, dances with the music of the "
-         L"apps you check and shows what the PC is doing; she rests when "
-         L"nothing moves. While she moves the island is drawn again up to "
-         L"30 times a second: on a slow PC, her dance and Her eyes follow "
-         L"the mouse off make it lighter",
-         L"Uma luzinha que mora na pílula como um item próprio: mude-a "
-         L"de lugar na ordem como os outros, em qualquer estilo. Os "
-         L"olhos dela seguem o mouse, ela pisca, dança com a música dos "
-         L"apps que você marcar e mostra o que o PC está fazendo; ela "
-         L"descansa quando nada se mexe. Enquanto ela se mexe, a ilha é "
-         L"redesenhada até 30 vezes por segundo: num PC lento, desligar a "
-         L"dança e Os olhos seguem o mouse deixa mais leve"},
-        {SettingKind::Pref, (int)IslandPref::PetLine,
-         L"While the island is minimized to its line (or the Bar is "
-         L"hidden), she stays there in a tiny pill; the mouse on it "
-         L"opens the island, as on the line",
-         L"Enquanto a ilha está minimizada na linha (ou a Barra está "
-         L"escondida), ela fica lá numa pílula pequena; o mouse nela "
-         L"abre a ilha, como na linha"},
         {SettingKind::Pref, (int)IslandPref::LiveActivities,
          L"System alerts (the charger, a low battery, Bluetooth, Do not "
          L"disturb and the desktop) show as a wide compact pill: the icon in "
@@ -84647,101 +76109,6 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
          L"cancelar; a porcentagem. Ela volta quando o mouse sai. Não vale "
          L"para um item que Abrir painéis com o mouse já abre, nem com um "
          L"lugar escolhido para os avisos"},
-        {SettingKind::Pref, (int)IslandPref::PetMoodColor,
-         L"Bluish when lonely, warmer when the processor works hard or she is "
-         L"hungry, paler when thirsty or tired",
-         L"Azulada quando carente, mais quente quando o processador trabalha "
-         L"pesado ou ela está com fome, mais pálida com sede ou cansada"},
-        {SettingKind::Pref, (int)IslandPref::PetFollow,
-         L"Her eyes and body turn toward the mouse, more the closer it is",
-         L"Os olhos e o corpo dela se viram para o mouse, mais quanto mais "
-         L"perto ele está"},
-        {SettingKind::Pref, (int)IslandPref::PetDance,
-         L"While music plays in the apps checked below she dances, a new "
-         L"move each bar, following the beat",
-         L"Enquanto toca música nos apps marcados abaixo ela dança, um passo "
-         L"novo a cada compasso, seguindo a batida"},
-        {SettingKind::Pref, (int)IslandPref::PetReacts,
-         L"She pants when the processor, the memory or the graphics card "
-         L"works hard, gets tired when the battery is low and keeps still "
-         L"during Pomodoro's focus",
-         L"Ela ofega quando o processador, a memória ou a placa de vídeo "
-         L"trabalham pesado, fica cansada com a bateria fraca e quieta "
-         L"durante o foco do Pomodoro"},
-        {SettingKind::Pref, (int)IslandPref::PetLeak,
-         L"Her glow, rings and hops may go past the island, also over a "
-         L"maximized app; off, she stays inside it",
-         L"O brilho, os anéis e os pulos dela podem sair da ilha, também "
-         L"sobre um app maximizado; desligado, ela fica dentro dela"},
-        {SettingKind::Pref, (int)IslandPref::PetCare,
-         L"Energy, food, water and love go down slowly while you use the PC, "
-         L"and you look after her in her panel. She never goes away, never "
-         L"asks in full screen or Do not disturb, and makes no sound unless "
-         L"her sounds are on",
-         L"Energia, comida, água e carinho baixam devagar enquanto você usa o "
-         L"PC, e você cuida dela no painel. Ela nunca vai embora, nunca pede "
-         L"nada em tela cheia ou no Não perturbe e não faz barulho, a não ser "
-         L"com os sons dela ligados"},
-        {SettingKind::Pref, (int)IslandPref::PetGames,
-         L"Five small games with your best results, kept only on this PC (no "
-         L"internet)",
-         L"Cinco joguinhos com os seus melhores resultados, guardados só "
-         L"neste PC (sem internet)"},
-        {SettingKind::Pref, (int)IslandPref::PetSounds,
-         L"Off until you turn it on. Every event below has its own switch and "
-         L"source; nothing plays over a full-screen app or with Do not "
-         L"disturb on",
-         L"Desligado até você ligar. Cada evento abaixo tem o seu interruptor "
-         L"e a sua origem; nada toca sobre um app em tela cheia nem com Não "
-         L"incomodar ligado"},
-        {SettingKind::Pref, (int)IslandPref::PetGlow,
-         L"Her light tints the island around her and flows through it in "
-         L"waves when she blinks, hops, dances or reacts",
-         L"A luz dela colore a ilha em volta e corre por ela em ondas quando "
-         L"ela pisca, pula, dança ou reage"},
-        {SettingKind::Pref, (int)IslandPref::PetReactAll,
-         L"She reacts to everything below; off, choose each reaction",
-         L"Ela reage a tudo isso; desligado, escolha cada reação"},
-        {SettingKind::Pref, (int)IslandPref::PetReactNotify,
-         L"She jumps, startled, then smiles and sparkles",
-         L"Ela pula de susto, depois sorri e solta faíscas"},
-        {SettingKind::Pref, (int)IslandPref::PetReactFiles,
-         L"A little document copies itself beside her",
-         L"Um documentinho se copia ao lado dela"},
-        {SettingKind::Pref, (int)IslandPref::PetReactDownload,
-         L"An arrow drops into her and she's proud; with her care on, it "
-         L"feeds her",
-         L"Uma seta cai nela e ela fica orgulhosa; com os cuidados ligados, "
-         L"isso a alimenta"},
-        {SettingKind::Pref, (int)IslandPref::PetReactScreenshot,
-         L"A flash, and she's startled",
-         L"Um flash, e ela se assusta"},
-        {SettingKind::Pref, (int)IslandPref::PetReactVolume,
-         L"Sound waves come out of her",
-         L"Ondas de som saem dela"},
-        {SettingKind::Pref, (int)IslandPref::PetReactUsb,
-         L"A plug comes up beside her and she's curious",
-         L"Um plugue aparece ao lado dela e ela fica curiosa"},
-        {SettingKind::Pref, (int)IslandPref::PetReactCharger,
-         L"A bolt over her and she's proud; with her care on, it gives her "
-         L"energy",
-         L"Um raio sobre ela e ela fica orgulhosa; com os cuidados ligados, "
-         L"isso dá energia a ela"},
-        {SettingKind::Pref, (int)IslandPref::PetReactWifiDown,
-         L"She's sad, with a question mark",
-         L"Ela fica triste, com um ponto de interrogação"},
-        {SettingKind::Pref, (int)IslandPref::PetReactWifiUp,
-         L"She smiles as the Wi-Fi arcs come back",
-         L"Ela sorri com os arcos do Wi-Fi voltando"},
-        {SettingKind::Pref, (int)IslandPref::PetReactSong,
-         L"She giggles with a note",
-         L"Ela ri com uma nota musical"},
-        {SettingKind::Pref, (int)IslandPref::PetReactPomodoro,
-         L"She's proud, and a check mark is drawn",
-         L"Ela fica orgulhosa, e um sinal de certo é desenhado"},
-        {SettingKind::Pref, (int)IslandPref::PetReactReminder,
-         L"She's startled by a ringing alarm mark",
-         L"Ela se assusta com um sinal de alarme tocando"},
         {SettingKind::Pref, (int)IslandPref::NumLock,
          L"A bubble on the island says when Num Lock is turned on or off",
          L"Um balão na ilha avisa quando o Num Lock é ligado ou desligado"},
@@ -84801,16 +76168,6 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
          L"de login ou do banco) ganha um botão Copiar código no banner e na "
          L"lista. O código vai para a área de transferência e fica fora do "
          L"histórico dela"},
-        {SettingKind::Pref, (int)IslandPref::PetAskPlay,
-         L"With her games on she has fun too, which goes down while nobody "
-         L"plays with her. Bored, and later sad, she hops on the pill with a "
-         L"pleading look, at most every 30 minutes. Never in full screen, in "
-         L"Do not disturb or over a notification",
-         L"Com os jogos ligados ela também tem diversão, que baixa enquanto "
-         L"ninguém brinca com ela. Entediada, e depois triste, ela dá "
-         L"pulinhos na pílula com um olhar pidão, no máximo a cada 30 "
-         L"minutos. Nunca em tela cheia, no Não incomodar ou sobre uma "
-         L"notificação"},
         {SettingKind::Pref, (int)IslandPref::CountdownEvents,
          L"Your events and your agendas' events",
          L"Seus eventos e os das suas agendas"},
@@ -85385,54 +76742,6 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
         {SettingKind::Pref, (int)IslandPref::ActivityCards,
          L"The pill grows into the live item's card",
          L"A pílula cresce até o cartão do item ao vivo"},
-        {SettingKind::Pref, (int)IslandPref::Pet,
-         L"A little light that lives on the pill and reacts to the PC",
-         L"Uma luzinha que vive na pílula e reage ao PC"},
-        {SettingKind::Pref, (int)IslandPref::PetLine,
-         L"She stays in a small pill on the line",
-         L"Ela fica numa pílula pequena na linha"},
-        {SettingKind::PetName, 0,
-         L"Up to 16 letters; empty is Faísca",
-         L"Até 16 letras; vazio é Faísca"},
-        {SettingKind::Pref, (int)IslandPref::PetMoodColor,
-         L"Her color changes with hunger, thirst or tiredness",
-         L"A cor dela muda com fome, sede ou cansaço"},
-        {SettingKind::Pref, (int)IslandPref::PetFollow,
-         L"She turns toward the mouse",
-         L"Ela se vira para o mouse"},
-        {SettingKind::Pref, (int)IslandPref::PetDance,
-         L"Dances to the beat of the checked apps",
-         L"Dança na batida dos apps marcados"},
-        {SettingKind::Choice, kChoicePetPersonality,
-         L"How often she does something by herself",
-         L"Com que frequência ela faz algo sozinha"},
-        {SettingKind::Pref, (int)IslandPref::PetReacts,
-         L"Pants with a busy PC, tires with a low battery",
-         L"Ofega com o PC pesado, cansa com bateria fraca"},
-        {SettingKind::Size, kSliderPetBusy,
-         L"Usage for 5 s before she shows it",
-         L"Uso por 5 s antes de ela mostrar"},
-        {SettingKind::Pref, (int)IslandPref::PetLeak,
-         L"Her glow and hops may go past the island",
-         L"O brilho e os pulos podem passar da ilha"},
-        {SettingKind::Pref, (int)IslandPref::PetGlow,
-         L"Her light tints the island in waves",
-         L"A luz dela colore a ilha em ondas"},
-        {SettingKind::Pref, (int)IslandPref::PetCare,
-         L"Energy, food, water and love in her panel",
-         L"Energia, comida, água e carinho no painel dela"},
-        {SettingKind::Choice, kChoicePetCarePace,
-         L"Calm (1 day), normal (8 h) or attentive (3 h)",
-         L"Calmo (1 dia), normal (8 h) ou atento (3 h)"},
-        {SettingKind::Pref, (int)IslandPref::PetAskPlay,
-         L"Bored, she asks at most every 30 min",
-         L"Entediada, pede no máximo a cada 30 min"},
-        {SettingKind::Pref, (int)IslandPref::PetGames,
-         L"Five games with your best results",
-         L"Cinco jogos com os seus recordes"},
-        {SettingKind::Pref, (int)IslandPref::PetSounds,
-         L"Off until you turn on each sound",
-         L"Desligado até você ligar cada som"},
     };
     if (!whole) {
         for (const auto& description : kShortDescriptions) {
@@ -85528,8 +76837,6 @@ ControlPanel::SettingTarget ControlPanel::NoteTarget(std::wstring_view key) {
         {L"MediaTimesAlways", pref(IslandPref::MediaTimesAlways)},
         {L"MediaTotalTime", pref(IslandPref::MediaTotalTime)},
         {L"WeekdayFull", pref(IslandPref::WeekdayFull)},
-        {L"PetRoom", {SettingKind::Size, kSliderPetRoom}},
-        {L"PetLineShift", {SettingKind::Size, kSliderPetLineShift}},
         {L"LineOpacity", {SettingKind::Size, 8}},
         {L"TaskColors", pref(IslandPref::Tasks)},
         {L"Language", choice(kChoiceLanguage)},
@@ -85629,7 +76936,6 @@ PCWSTR SettingSectionTitle(int section, bool english) {
         {L"Notifications", L"Notificações"},
         {L"Banners (notifications on the pill)",
          L"Avisos (as notificações na pílula)"},
-        {L"Faísca, the island's pet", L"Faísca, o bichinho da ilha"},
         {L"Monitors", L"Monitores"},
         {L"Dock", L"Dock"},
         {L"About", L"Sobre"},
@@ -85658,7 +76964,6 @@ PCWSTR SettingTabTitle(int tab) {
         {L"Clock and calendar", L"Relógio e calendário"},
         {L"Notifications", L"Notificações"},
         {L"Banners", L"Avisos"},
-        {L"Faísca", L"Faísca"},
         {L"Monitors", L"Monitores"},
         {L"Dock", L"Dock"},
         {L"About", L"Sobre"},
@@ -85759,10 +77064,6 @@ std::wstring ControlPanel::SettingText(const SettingEntry& entry) const {
                             entry.value == kChoiceLyricsWidth
                         ? L" Lyrics song words size color karaoke Letra "
                           L"música tamanho cor karaokê"
-                    : entry.value == kChoicePetColor ||
-                            entry.value == kChoicePetPersonality
-                        ? L" Faísca pet color personality calm lively "
-                          L"Bichinho cor personalidade calma animada"
                         : L"";
             break;
         }
@@ -85778,10 +77079,7 @@ std::wstring ControlPanel::SettingText(const SettingEntry& entry) const {
             }
             break;
         case SettingKind::LyricsApps:
-            text += entry.value == 2
-                        ? L" Faisca pet dance dances music songs apps Faisca "
-                          L"dan\u00e7a m\u00fasica m\u00fasicas apps"
-                    : entry.value == 1
+            text += entry.value == 1
                         ? L" Visualizer apps players bars sound Visualizador "
                           L"apps barras som"
                         : L" Lyrics apps songs lrclib Letras apps músicas";
@@ -85833,17 +77131,6 @@ std::wstring ControlPanel::SettingText(const SettingEntry& entry) const {
             for (const auto& note : NotesLines(entry.value)) {
                 text += L" " + note.text;
             }
-            break;
-        case SettingKind::PetSounds:
-            text += L" Faísca pet sounds each event play pack file wav mp3 "
-                    L"Bichinho sons cada evento tocar pacote arquivo";
-            for (const auto& info : kPetSoundInfo) {
-                both(info.english, info.portuguese);
-            }
-            break;
-        case SettingKind::PetName:
-            text += L" Faísca pet name rename Bichinho nome renomear " +
-                    PetName();
             break;
         case SettingKind::Shortcut:
             text += L" Keys shortcut minimize record Win+J Teclas atalho "
@@ -86731,55 +78018,6 @@ void ControlPanel::LayoutSettings() {
              kSectionBanners},
             {(int)SettingKind::Pref, (int)IslandPref::ActivityCards,
              kSectionBanners},
-            {(int)SettingKind::Label, 0, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::Pet, kSectionPet},
-            {(int)SettingKind::Size, kSliderPetSize, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetLine, kSectionPet},
-            {(int)SettingKind::Size, kSliderPetRoom, kSectionPet},
-            {(int)SettingKind::Size, kSliderPetLineShift, kSectionPet},
-            {(int)SettingKind::PetName, 0, kSectionPet},
-            {(int)SettingKind::Choice, kChoicePetColor, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetMoodColor,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetFollow, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetDance, kSectionPet},
-            {(int)SettingKind::LyricsApps, 2, kSectionPet},
-            {(int)SettingKind::Choice, kChoicePetPersonality, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReacts, kSectionPet},
-            {(int)SettingKind::Size, kSliderPetBusy, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactAll, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactNotify,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactFiles,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactDownload,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactScreenshot,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactVolume,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactUsb, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactCharger,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactWifiDown,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactWifiUp,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactSong,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactPomodoro,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetReactReminder,
-             kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetLeak, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetGlow, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetCare, kSectionPet},
-            {(int)SettingKind::Choice, kChoicePetCarePace, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetAskPlay, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetGames, kSectionPet},
-            {(int)SettingKind::Pref, (int)IslandPref::PetSounds, kSectionPet},
-            {(int)SettingKind::Size, kSliderPetSoundVolume, kSectionPet},
-            {(int)SettingKind::PetSounds, 0, kSectionPet},
             {(int)SettingKind::Label, 0, kSectionMonitors},
             {(int)SettingKind::Monitors, 0, kSectionMonitors},
             {(int)SettingKind::Dock, 0, kSectionDock},
@@ -86822,7 +78060,6 @@ void ControlPanel::PlaceSettingParts(SettingEntry& entry,
                         !ChoiceBeside(entry.value) &&
                         entry.value != kChoiceBannerPlace) ||
                        entry.kind == SettingKind::LyricsApps ||
-                       entry.kind == SettingKind::PetSounds ||
                        entry.kind == SettingKind::Icons;
     entry.head = under ? SettingNameHeight(entry, column) : 0;
     // A selector's or a slider's row, under its name.
@@ -86965,58 +78202,6 @@ void ControlPanel::PlaceSettingParts(SettingEntry& entry,
                     {cardLeft, cardTop, cardLeft + cardWidth, cardTop + card});
             }
             PrepareLyricsAppIcons();
-            break;
-        }
-        case SettingKind::PetSounds: {
-            // The cards (up to four on a line): the name and the switch on
-            // the first line; the source's three icons, what it is and the
-            // play button on the second.
-            const float card = std::round(kPetSoundCard * s);
-            const float gap = std::round(6 * s);
-            const size_t columns = PetSoundsColumns(column, s);
-            const float left = rect.left + std::round(4 * s);
-            const float cardWidth = std::floor(
-                (rect.right - std::round(4 * s) - left -
-                 gap * (float)(columns - 1)) /
-                (float)columns);
-            const float inset = std::round(10 * s);
-            for (int i = 0; i < kPetSounds; i++) {
-                const float cardLeft =
-                    left + (cardWidth + gap) * (float)(i % (int)columns);
-                const float cardTop =
-                    controlTop + (card + gap) * (float)(i / (int)columns);
-                const D2D1_RECT_F box{cardLeft, cardTop, cardLeft + cardWidth,
-                                      cardTop + card};
-                const float middle = cardTop + std::round(15 * s);
-                const float lower = cardTop + std::round(35 * s);
-                m_petSoundCards[i] = box;
-                m_petSoundSwitches[i] = {
-                    box.right - inset - std::round(32 * s),
-                    middle - std::round(9 * s), box.right - inset,
-                    middle + std::round(9 * s)};
-                m_petSoundPlays[i] = {box.right - inset - std::round(22 * s),
-                                      lower - std::round(11 * s),
-                                      box.right - inset,
-                                      lower + std::round(11 * s)};
-                const float icon = std::round(26 * s);
-                m_petSoundSources[i] = {
-                    box.left + inset - std::round(2 * s),
-                    lower - std::round(11 * s),
-                    box.left + inset - std::round(2 * s) +
-                        icon * kPetSoundChoices,
-                    lower + std::round(11 * s)};
-                for (int k = 0; k < kPetSoundChoices; k++) {
-                    const float l = m_petSoundSources[i].left + icon * k;
-                    m_petSoundChoices[i][k] = {l, m_petSoundSources[i].top,
-                                               l + icon,
-                                               m_petSoundSources[i].bottom};
-                }
-                m_petSoundCaptions[i] = {
-                    m_petSoundSources[i].right + std::round(6 * s),
-                    m_petSoundSources[i].top,
-                    m_petSoundPlays[i].left - std::round(6 * s),
-                    m_petSoundSources[i].bottom};
-            }
             break;
         }
         case SettingKind::Monitors:
@@ -87200,15 +78385,6 @@ void ControlPanel::PlaceSettingParts(SettingEntry& entry,
             }
             break;
         }
-        case SettingKind::PetName: {
-            // The name's box at the right.
-            const float middle = (rect.top + rect.bottom) / 2;
-            const float box = std::round(30 * s);
-            m_petNameField = {
-                rect.right - std::round(192 * s), middle - box / 2,
-                rect.right - std::round(2 * s), middle + box / 2};
-            break;
-        }
         case SettingKind::Shortcut: {
             // The keys' chip, its "restore" at the right (like a
             // slider's).
@@ -87364,11 +78540,6 @@ void ControlPanel::LayoutSettingsWindow() {
         if (entry.section == kSectionMonitors && MonitorCount() < 2) {
             entry.shown = false;
         }
-        if (entry.kind == SettingKind::Pref &&
-            g_settings.islandPetReactAll &&
-            PetReactionPref((IslandPref)entry.value)) {
-            entry.shown = false;
-        }
         sectionShown[entry.section] |= entry.shown;
     }
     float y = 0;
@@ -87502,13 +78673,12 @@ void ControlPanel::LayoutSettingsWindow() {
 
 // Whether an option shares its line with the next one (any two of these
 // pair, the line as tall as the taller; the others take the whole line): a
-// switch, keys, the pet's name, a slider, a choice beside its name with a
+// switch, keys, a slider, a choice beside its name with a
 // control up to about 260 px (see DESIGN.md), the pictures.
 bool ControlPanel::LineShare(const SettingEntry& entry) const {
     switch (entry.kind) {
         case SettingKind::Pref:
         case SettingKind::Shortcut:
-        case SettingKind::PetName:
         case SettingKind::Size:
             return true;
         case SettingKind::Choice:
@@ -87914,26 +79084,6 @@ ControlPanel::Hit ControlPanel::HitTest(POINT pt) const {
                         }
                     }
                     break;
-                case SettingKind::PetSounds:
-                    if (const int disabled = DisabledIndex(entry);
-                        disabled >= 0) {
-                        return {Part::DisabledSetting, disabled};
-                    }
-                    for (int i = 0; i < kPetSounds; i++) {
-                        if (PointInRect(list, m_petSoundPlays[i])) {
-                            return {Part::PetSoundPlay, i};
-                        }
-                        for (int k = 0; k < kPetSoundChoices; k++) {
-                            if (PointInRect(list, m_petSoundChoices[i][k])) {
-                                return {Part::PetSoundChoice, i * 4 + k};
-                            }
-                        }
-                        // (The switch, and the rest of the card.)
-                        if (PointInRect(list, m_petSoundCards[i])) {
-                            return {Part::PetSoundSwitch, i};
-                        }
-                    }
-                    break;
                 case SettingKind::Monitors:
                     for (size_t i = 0; i < m_monitorParts.size(); i++) {
                         const auto& part = m_monitorParts[i];
@@ -88040,11 +79190,6 @@ ControlPanel::Hit ControlPanel::HitTest(POINT pt) const {
                 case SettingKind::WhatsNew:
                 case SettingKind::Setup:
                     // (Only read, but its items with an option, above.)
-                    break;
-                case SettingKind::PetName:
-                    if (PointInRect(list, m_petNameField)) {
-                        return {Part::PetName};
-                    }
                     break;
                 case SettingKind::Shortcut:
                     if (ShortcutDisabled(entry.value)) {
@@ -88653,9 +79798,7 @@ bool ControlPanel::AnimateContents(double dt) {
                       ((m_view == View::Settings || m_view == View::Password ||
                         m_view == View::Hotspot) &&
                        CaretBlinking()) ||
-                      (m_view == View::Settings &&
-                       (IconPacksDownloading() ||
-                        PetSoundPackDownloading()));
+                      (m_view == View::Settings && IconPacksDownloading());
     bool moving = false;
     if (SpringTowards(m_viewIn, m_viewInVelocity, 1, 0.42, dt)) {
         moving = true;
@@ -89451,15 +80594,8 @@ constexpr IslandSlider kIslandSliders[kIslandSliderCount] = {
     {kVizLookMin, kVizLookMax, kVizLookDefault, kVizLookStep},
     {kMediaBigMin, kMediaBigMax, kMediaBigDefault, kMediaBigStep},
     {kMediaBigMin, kMediaBigMax, kMediaBigDefault, kMediaBigStep},
-    {kPetBusyMin, kPetBusyMax, kPetBusyDefault, kPetBusyStep},
-    {kPetSoundVolumeMin, kPetSoundVolumeMax, kPetSoundVolumeDefault,
-     kPetSoundVolumeStep},
-    {kPetSizeMin, kPetSizeMax, kPetSizeDefault, kPetSizeStep},
     {kViceSliderMin, kViceSliderMax, kViceSliderDefault, kViceSliderStep},
     {kViceSliderMin, kViceSliderMax, kViceSliderDefault, kViceSliderStep},
-    {kPetRoomMin, kPetRoomMax, kPetRoomDefault, kPetRoomStep},
-    {kPetLineShiftMin, kPetLineShiftMax, kPetLineShiftDefault,
-     kPetLineShiftStep},
 };
 
 // The apps with a place of their own, and the open ones to add.
@@ -89707,22 +80843,16 @@ void SetLookNumber(int slider, int value, bool keep) {
     }
 }
 
-// The sliders of Faísca's and Vice's options: the option kept once let go
-// (her volume heard then); while they move, in memory only, every island
-// laid out again with `redraw` (Vice's neon, her size and room).
+// The sliders of Vice's options: the option kept once let go; while they
+// move, in memory only, every island laid out again with `redraw`.
 struct PrefSlider {
     int slider;
     IslandPref pref;
     bool redraw;
 };
 constexpr PrefSlider kPrefSliders[] = {
-    {kSliderPetSoundVolume, IslandPref::PetSoundVolume, false},
     {kSliderViceSpeed, IslandPref::ViceSpeed, true},
     {kSliderViceStrength, IslandPref::ViceStrength, true},
-    {kSliderPetSize, IslandPref::PetSize, true},
-    {kSliderPetRoom, IslandPref::PetRoom, true},
-    {kSliderPetLineShift, IslandPref::PetLineShift, true},
-    {kSliderPetBusy, IslandPref::PetBusyLimit, false},
 };
 
 // The island's own options: its style, its colors, and what it shows.
@@ -89734,9 +80864,6 @@ void SetIslandSlider(int slider, int value, bool keep) {
         }
         if (keep) {
             SetIslandPref(option.pref, value);
-            if (slider == kSliderPetSoundVolume) {
-                PetPreviewSound(PetSound::Notify);
-            }
         } else {
             PutPrefField(option.pref, value);
             if (option.redraw) {
@@ -89809,36 +80936,6 @@ void ControlPanel::EndProfileEdit(bool keep) {
     m_profileEdit = -1;
     m_profileTyping = false;
     m_profileDeleteArmed = false;
-    Layout();
-    StartIslandAnimation();
-}
-
-// Faísca's name typed in its box (see SettingKind::PetName): the one
-// chosen, selected, so typing replaces it.
-void ControlPanel::StartPetNameEdit() {
-    if (m_petNameTyping) {
-        return;
-    }
-    m_profileTyping = false;
-    m_petNameTyping = true;
-    m_petNameText = g_settings.islandPetName;
-    m_petNameEdit.Reset();
-    m_petNameEdit.caret = m_petNameText.size();
-    m_petNameEdit.anchor = 0;
-    g_lastTyped = NowSeconds();
-    Layout();
-    StartIslandAnimation();
-}
-
-// Done typing it: kept (`keep`) in the profile, or left as it was.
-void ControlPanel::EndPetNameEdit(bool keep) {
-    if (!m_petNameTyping) {
-        return;
-    }
-    m_petNameTyping = false;
-    if (keep) {
-        SetPetName(m_petNameText);
-    }
     Layout();
     StartIslandAnimation();
 }
@@ -90600,9 +81697,6 @@ std::wstring ControlPanel::DisabledReason(int index) {
                            : Tr(L"Not with the notches", L"Não com os entalhes");
             case kChoiceViceColors:
                 return Tr(L"Only for the Neon theme", L"Só no tema Neon");
-            case kChoicePetCarePace:
-                return needs(g_settings.islandPet ? IslandPref::PetCare
-                                                : IslandPref::Pet);
             case kChoiceMediaStyle:
                 return needsEither(IslandPref::Media,
                                    IslandPref::MediaTitle);
@@ -90652,16 +81746,6 @@ std::wstring ControlPanel::DisabledReason(int index) {
             case 3:
                 return Tr(L"Only with the icons opening in the pill",
                           L"Só com os ícones abrindo na pílula");
-            case kSliderPetSoundVolume:
-                return needs(g_settings.islandPet ? IslandPref::PetSounds
-                                                  : IslandPref::Pet);
-            case kSliderPetBusy:
-                return needs(g_settings.islandPet ? IslandPref::PetReacts
-                                                  : IslandPref::Pet);
-            case kSliderPetRoom:
-            case kSliderPetLineShift:
-                return needs(g_settings.islandPet ? IslandPref::PetLine
-                                                  : IslandPref::Pet);
             case kSliderViceSpeed:
                 return ViceThemeOn() ? needs(IslandPref::ViceFlow)
                                      : Tr(L"Only for the Neon theme",
@@ -90917,9 +82001,6 @@ ControlPanel::SettingTarget ControlPanel::DisabledTarget(int index) {
                                              : pref(IslandPref::BarClear);
             case kChoiceViceColors:
                 return {SettingKind::Theme, 0};
-            case kChoicePetCarePace:
-                return pref(g_settings.islandPet ? IslandPref::PetCare
-                                               : IslandPref::Pet);
             case kChoiceFillStyle:
                 return pref(IslandPref::DownloadFill);
             case kChoiceMediaStyle:
@@ -90954,16 +82035,6 @@ ControlPanel::SettingTarget ControlPanel::DisabledTarget(int index) {
                 return trayStyle;
             case 3:
                 return trayStyle;
-            case kSliderPetSoundVolume:
-                return pref(g_settings.islandPet ? IslandPref::PetSounds
-                                                 : IslandPref::Pet);
-            case kSliderPetBusy:
-                return pref(g_settings.islandPet ? IslandPref::PetReacts
-                                                 : IslandPref::Pet);
-            case kSliderPetRoom:
-            case kSliderPetLineShift:
-                return pref(g_settings.islandPet ? IslandPref::PetLine
-                                                 : IslandPref::Pet);
             case kSliderViceSpeed:
                 return ViceThemeOn() ? pref(IslandPref::ViceFlow)
                                      : SettingTarget{SettingKind::Theme, 0};
@@ -91062,12 +82133,6 @@ int ControlPanel::DisabledIndex(const SettingEntry& entry) {
         case SettingKind::AppPlaces:
             return PerAppPlacesOn() ? -1 : kDisabledAppPlaces;
         case SettingKind::LyricsApps:
-            // (The pet's waits for her, as her dance does.)
-            if (entry.value == 2) {
-                return PrefDisabled(IslandPref::PetDance)
-                           ? (int)IslandPref::PetDance
-                           : -1;
-            }
             // (The visualizer's waits for it, as its sliders do.)
             if (entry.value == 1) {
                 return SliderDisabled(18) ? kDisabledSlider + 18 : -1;
@@ -91075,11 +82140,6 @@ int ControlPanel::DisabledIndex(const SettingEntry& entry) {
             // (Waits for the lyrics, as their size does.)
             return ChoiceDisabled(kChoiceLyricsSize)
                        ? kDisabledChoice + kChoiceLyricsSize
-                       : -1;
-        case SettingKind::PetSounds:
-            // (Waits for her sounds, as their volume does.)
-            return SliderDisabled(kSliderPetSoundVolume)
-                       ? kDisabledSlider + kSliderPetSoundVolume
                        : -1;
         case SettingKind::Shortcut:
             return ShortcutDisabled(entry.value)
@@ -91913,9 +82973,6 @@ void ControlPanel::DrawChoiceName(ID2D1RenderTarget* target,
                 kind >= 0 ? FillChoiceRgb(kind, index)
                 : id == kChoiceBatteryChargeColor
                     ? BatteryChargeChoiceRgb(index)
-                : id == kChoicePetColor
-                    ? PetColorRgb(index, g_settings.islandPetOwnColor,
-                                  WindowsAccentColor())
                     : VisualizerChoiceRgb(index),
                 opacity));
             target->FillEllipse({at, dot, dot}, brush);
@@ -92910,10 +83967,7 @@ void ControlPanel::DrawSettingEntry(ID2D1RenderTarget* target,
                                     : id == kChoiceFillColor    ? 0xE896
                                     : id == kChoiceFillCopyColor ? 0xE8C8
                                     : id == kChoiceFillChargeColor ? 0xE83E
-                                    : id == kChoicePetColor ? 0xE790
                                     : id == kChoiceViceColors ? 0xE790
-                                    : id == kChoicePetPersonality ? 0xE76E
-                                    : id == kChoicePetCarePace ? 0xEB52
                                     : id == kChoiceBatteryChargeColor ? 0xE83E
                                     : id == kChoiceFillStyle    ? 0xE9E9
                                     : id == kChoiceLyricsSize   ? 0xE8E9
@@ -93182,25 +84236,18 @@ void ControlPanel::DrawSettingEntry(ID2D1RenderTarget* target,
         case SettingKind::LyricsApps: {
             const bool disabled = DisabledIndex(entry) >= 0;
             const float opacity = disabled ? 0.4f : 1.0f;
-            // (The pet's list has the visualizer's note, and lines of its
-            // own.)
-            const bool pet = entry.value == 2;
-            const bool viz = entry.value >= 1;
+            const bool viz = entry.value == 1;
             label(entry.rect, viz ? 0xE8D6 : 0xEC4F, entry.rect.right,
                   Fg(0.95f * opacity));
             const auto& apps = AppSwitchesOf(entry.value);
             const auto& chips = AppChips(entry.value);
             const Part chipPart = AppChipPart(entry.value);
             // (Their own hover keys: the lists show on one tab.)
-            const int keys = pet ? 4146 : viz ? 4143 : 4140;
+            const int keys = viz ? 4143 : 4140;
             if (apps.empty()) {
                 PCWSTR none =
-                    pet ? Tr(L"An app appears here once it plays music; only "
-                             L"the ones you check make her dance",
-                             L"Um app aparece aqui quando tocar m\u00fasica; "
-                             L"s\u00f3 os marcados a fazem dan\u00e7ar")
-                        : Tr(L"An app appears here once it plays something",
-                             L"Um app aparece aqui quando tocar algo");
+                    Tr(L"An app appears here once it plays something",
+                       L"Um app aparece aqui quando tocar algo");
                 brush->SetColor(Fg(0.5f * opacity));
                 DrawMarquee(target, brush, none, m_smallFormat.get(),
                             {entry.rect.left + std::round(10 * s),
@@ -93280,162 +84327,15 @@ void ControlPanel::DrawSettingEntry(ID2D1RenderTarget* target,
                                  middle + lineHeight + shift},
                                 false);
                 };
-                line(pet   ? Tr(L"Makes her dance and react",
-                                L"A faz dan\u00e7ar e reagir")
-                     : viz ? Tr(L"Brings the visualizer",
-                                L"Traz o visualizador")
-                           : Tr(L"Looks for lyrics", L"Busca letras"),
+                line(viz ? Tr(L"Brings the visualizer",
+                              L"Traz o visualizador")
+                         : Tr(L"Looks for lyrics", L"Busca letras"),
                      on, -6);
                 line(viz ? Tr(L"Not chosen", L"Não escolhido")
                          : Tr(L"Off: nothing is sent",
                               L"Desligado: nada \u00e9 enviado"),
                      1 - on, 6);
                 DrawToggle(target, brush, toggle, on);
-                if (layer) {
-                    target->PopLayer();
-                }
-            }
-            break;
-        }
-        case SettingKind::PetSounds: {
-            // A card for each event: its name and switch, and under them
-            // where its sound comes from (three icons, a mark sliding to the
-            // one chosen), what it is and a play button. Turned on or off,
-            // the switch slides and the card's tint and ring fade; a card
-            // rises in.
-            const bool disabled = DisabledIndex(entry) >= 0;
-            const float opacity = disabled ? 0.4f : 1.0f;
-            label(entry.rect, 0xE767, entry.rect.right, Fg(0.95f * opacity));
-            const PetSoundList& sounds = CurrentPetSounds();
-            for (int i = 0; i < kPetSounds; i++) {
-                const PetSoundSlot& slot = sounds[i];
-                const bool here = !disabled && m_hover.index == i;
-                const bool choiceHere =
-                    !disabled && m_hover.part == Part::PetSoundChoice &&
-                    m_hover.index / 4 == i;
-                const float lit = Hover(
-                    HoverKey(4150, i),
-                    choiceHere ||
-                        (here && (m_hover.part == Part::PetSoundSwitch ||
-                                  m_hover.part == Part::PetSoundPlay)));
-                const float on = Hover(HoverKey(4151, i), slot.on,
-                                       slot.on ? 1.0f : 0.0f);
-                const float in = Hover(HoverKey(4152, i), true);
-                const float rise = std::round((1 - in) * 8 * s);
-                const auto lower = [&](const D2D1_RECT_F& r) {
-                    return D2D1_RECT_F{r.left, r.top + rise, r.right,
-                                       r.bottom + rise};
-                };
-                const D2D1_RECT_F shown = lower(m_petSoundCards[i]);
-                const winrt::com_ptr<ID2D1Layer> layer =
-                    PushSwitchCard(target, brush, shown, opacity * in, lit, on);
-                const D2D1_RECT_F toggle = lower(m_petSoundSwitches[i]);
-                const D2D1_RECT_F play = lower(m_petSoundPlays[i]);
-                const D2D1_RECT_F source = lower(m_petSoundSources[i]);
-                const D2D1_RECT_F caption = lower(m_petSoundCaptions[i]);
-                const float inset = std::round(10 * s);
-                // The name, beside the switch.
-                brush->SetColor(Fg(0.6f + 0.35f * on));
-                DrawMarquee(target, brush,
-                            Tr(kPetSoundInfo[i].english,
-                               kPetSoundInfo[i].portuguese),
-                            m_subtitleFormat.get(),
-                            {shown.left + inset, toggle.top - std::round(3 * s),
-                             toggle.left - inset / 2,
-                             toggle.bottom + std::round(3 * s)},
-                            false);
-                // The play button: a round one that lights under the mouse.
-                const float push = Hover(HoverKey(4153, i),
-                                         here && m_hover.part ==
-                                                     Part::PetSoundPlay);
-                const float half = (play.right - play.left) / 2;
-                brush->SetColor(Fg(0.08f + 0.12f * push));
-                target->FillEllipse({{(play.left + play.right) / 2,
-                                      (play.top + play.bottom) / 2},
-                                     half,
-                                     half},
-                                    brush);
-                const WCHAR arrow = 0xE768;
-                brush->SetColor(Fg(0.6f + 0.35f * push));
-                DrawGlyph(target, &arrow, 1, m_smallIconFormat.get(), play,
-                          brush);
-                DrawToggle(target, brush, toggle, on);
-                // Where the sound comes from: the three icons on a bar, a
-                // mark sliding to the one chosen (between two while it
-                // moves), the one under the mouse lit. What it is (the
-                // file's name, the pack's download) beside them: when it
-                // changes, it slides up and out as the new one comes in.
-                const int chosen = slot.source == kPetSourceFile ? 2
-                                   : slot.source >= kPetSourcePack ? 1
-                                                                   : 0;
-                const float chip = std::round(8 * s);
-                brush->SetColor(Fg(0.07f));
-                GlassFill(target, {source, chip, chip}, brush);
-                float markLeft = 0, markWeight = 0;
-                for (int k = 0; k < kPetSoundChoices; k++) {
-                    const float at = Hover(HoverKey(4156, i * 4 + k),
-                                           chosen == k,
-                                           chosen == k ? 1.0f : 0.0f);
-                    markLeft += at * m_petSoundChoices[i][k].left;
-                    markWeight += at;
-                }
-                const float icon = m_petSoundChoices[i][0].right -
-                                   m_petSoundChoices[i][0].left;
-                if (markWeight > 0.01f) {
-                    const float l = markLeft / markWeight;
-                    const D2D1_RECT_F mark{l + 1, source.top + 1,
-                                           l + icon - 1, source.bottom - 1};
-                    brush->SetColor(Accent(0.35f + 0.35f * on));
-                    target->FillRoundedRectangle({mark, chip - 1, chip - 1},
-                                                 brush);
-                }
-                for (int k = 0; k < kPetSoundChoices; k++) {
-                    const float over = Hover(
-                        HoverKey(4157, i * 4 + k),
-                        choiceHere && m_hover.index % 4 == k);
-                    const D2D1_RECT_F place = lower(m_petSoundChoices[i][k]);
-                    brush->SetColor(chosen == k
-                                        ? AccentInk(0.95f)
-                                        : Fg(0.5f + 0.4f * over));
-                    DrawGlyph(target, &kPetSoundChoiceGlyphs[k], 1,
-                              m_smallIconFormat.get(), place, brush);
-                }
-                const float choose = Hover(HoverKey(4154, i), choiceHere);
-                const std::wstring where = PetSoundSourceText(slot);
-                const unsigned long long identity =
-                    ((unsigned long long)(slot.source + 1) << 32) ^
-                    (std::hash<std::wstring>{}(slot.path) & 0xFFFFFFFFull);
-                if (m_petSoundIdentity[i] != identity) {
-                    m_petSoundOld[i] =
-                        m_petSoundIdentity[i] ? m_petSoundText[i] : L"";
-                    m_petSoundIdentity[i] = identity;
-                    m_petSoundEpoch[i]++;
-                }
-                m_petSoundText[i] = where;
-                const float fresh = Hover(
-                    HoverKey(4155, (long long)i * 1048576 +
-                                       (m_petSoundEpoch[i] & 0xFFFFF)),
-                    true);
-                if (fresh > 0.999f) {
-                    m_petSoundOld[i].clear();
-                }
-                const float shade =
-                    (0.5f + 0.35f * on) * (0.8f + 0.2f * choose);
-                const D2D1_RECT_F words = caption;
-                const auto text = [&](const std::wstring& what, float amount,
-                                      float shift) {
-                    if (amount < 0.01f || what.empty()) {
-                        return;
-                    }
-                    brush->SetColor(Fg(shade * amount));
-                    DrawMarquee(target, brush, what, m_smallFormat.get(),
-                                {words.left, words.top + shift, words.right,
-                                 words.bottom + shift},
-                                false);
-                };
-                text(m_petSoundOld[i], 1 - fresh,
-                     std::round(-fresh * 6 * s));
-                text(where, fresh, std::round((1 - fresh) * 6 * s));
                 if (layer) {
                     target->PopLayer();
                 }
@@ -93458,11 +84358,6 @@ void ControlPanel::DrawSettingEntry(ID2D1RenderTarget* target,
                       slider == 22   ? 0xE1D3
                       : slider == 21 ? 0xE784
                       : slider == 20 ? 0xECE7
-                      : slider == kSliderPetSoundVolume ? 0xE767
-                      : slider == kSliderPetBusy ? 0xE9D9
-                      : slider == kSliderPetSize ? 0xE740
-                      : slider == kSliderPetRoom ? 0xE9A6
-                      : slider == kSliderPetLineShift ? 0xE74B
                       : slider == kSliderViceSpeed ? 0xE916
                       : slider == kSliderViceStrength ? 0xE706
                       : slider == kSliderMediaButtons ? 0xE768
@@ -93734,43 +84629,6 @@ void ControlPanel::DrawSettingEntry(ID2D1RenderTarget* target,
                 brush->SetColor(Fg(0.95f));
                 target->DrawText(name, (UINT32)wcslen(name), m_linkFormat.get(),
                                  rect, brush);
-            }
-            break;
-        }
-        case SettingKind::PetName: {
-            // The name in a box (ringed while it's typed), "Faísca"
-            // faint when none is chosen.
-            const D2D1_RECT_F& field = m_petNameField;
-            label(entry.rect, 0xE8AC, field.left, Fg(0.95f));
-            const float radius = std::round(8 * s);
-            const float lit =
-                Hover(field, m_hover.part == Part::PetName);
-            brush->SetColor(Fg(0.07f + 0.04f * lit));
-            GlassFill(target, {field, radius, radius}, brush);
-            if (m_petNameTyping) {
-                brush->SetColor(Accent(0.9f));
-                DrawInsetEdge(target, field, radius, brush,
-                              std::max(1.0f, std::round(1.5f * s)), 0.75f);
-            }
-            const D2D1_RECT_F text{field.left + std::round(10 * s),
-                                   field.top,
-                                   field.right - std::round(10 * s),
-                                   field.bottom};
-            TextEdit shownEdit;
-            const float caret = DrawLineEdit(
-                target, brush, m_dwrite, m_smallFormat.get(), text,
-                m_petNameTyping ? m_petNameText : PetName(),
-                m_petNameTyping ? m_petNameEdit : shownEdit,
-                Fg(!m_petNameTyping && g_settings.islandPetName.empty()
-                       ? 0.45f
-                       : 0.95f));
-            if (m_petNameTyping) {
-                brush->SetColor(CaretColor());
-                target->FillRectangle(
-                    {caret + 1, field.top + std::round(7 * s),
-                     caret + 1 + std::max(1.0f, std::round(1.5f * s)),
-                     field.bottom - std::round(7 * s)},
-                    brush);
             }
             break;
         }
@@ -95564,10 +86422,6 @@ bool ControlPanel::OnMouseDown(POINT pt) {
         EditTextClick(m_profileName, m_profileNameEdit, ToSettingsList(pt));
         return true;
     }
-    if (hit.part == Part::PetName && m_petNameTyping) {
-        EditTextClick(m_petNameText, m_petNameEdit, ToSettingsList(pt));
-        return true;
-    }
     if (hit.part == Part::PasswordField) {
         m_hotspotTypingName = false;
         EditTextClick(m_password, m_passwordEdit, pt);
@@ -95702,10 +86556,7 @@ void ControlPanel::PickChoice(int id, int index) {
         {kChoiceLyricsSize, IslandPref::LyricsSize},
         {kChoiceLyricsWidth, IslandPref::LyricsWidth},
         {kChoiceRecycleMinSize, IslandPref::RecycleMinSize},
-        {kChoicePetPersonality, IslandPref::PetPersonality},
-        {kChoicePetCarePace, IslandPref::PetCarePace},
         {kChoiceLyricsColor, IslandPref::LyricsColor, 2, kLyricsColorDialog},
-        {kChoicePetColor, IslandPref::PetColor, kPetColorOwn, kPetColorDialog},
         {kChoiceViceColors, IslandPref::ViceColors, kViceColorOwn,
          kViceColorDialog},
         {kChoiceBatteryChargeColor, IslandPref::BatteryChargeColor, 3,
@@ -95974,10 +86825,6 @@ bool ControlPanel::OnMouseUp(POINT pt) {
     // typed until "Done").
     if (m_profileTyping && hit.part != Part::ProfileName) {
         m_profileTyping = false;
-    }
-    // ...and the pet's name is kept as typed.
-    if (m_petNameTyping && hit.part != Part::PetName) {
-        EndPetNameEdit(true);
     }
     // ...and "Forget" waits for its second click no more.
     if (hit.part != Part::Forget) {
@@ -96318,15 +87165,6 @@ bool ControlPanel::OnMouseUp(POINT pt) {
         case Part::SettingToggle: {
             const IslandPref pref = (IslandPref)hit.index;
             SetIslandPref(pref, GetIslandPref(pref) ? 0 : 1);
-            // (Her sounds turned on here, by a click: one played. Not when a
-            // profile, a backup or an undo turns them on.)
-            if (pref == IslandPref::PetSounds && GetIslandPref(pref)) {
-                PetPreviewSound(PetSound::Notify);
-            }
-            // ("All reactions" shows or hides each one's switch.)
-            if (pref == IslandPref::PetReactAll) {
-                Layout();
-            }
             // The order strip follows at once (an item turned on or off, the
             // clock kept in the middle).
             LayoutOrderChips();
@@ -96485,9 +87323,6 @@ bool ControlPanel::OnMouseUp(POINT pt) {
                 }
             }
             return true;
-        case Part::PetName:
-            StartPetNameEdit();
-            return true;
         case Part::AiCustomFile:
             StartAiCustomFileDialog();
             return true;
@@ -96636,36 +87471,14 @@ bool ControlPanel::OnMouseUp(POINT pt) {
                 StartColorDialog(kIconColorDialog + kIcons[hit.index].glyph);
             }
             return true;
-        case Part::PetSoundSwitch:
-            if (hit.index >= 0 && hit.index < kPetSounds) {
-                PetSoundList sounds = CurrentPetSounds();
-                sounds[hit.index].on = !sounds[hit.index].on;
-                SetPetSoundList(EncodePetSoundList(sounds));
-                Render();
-            }
-            return true;
-        case Part::PetSoundPlay:
-            if (hit.index >= 0 && hit.index < kPetSounds) {
-                PetPreviewSound((PetSound)hit.index);
-            }
-            return true;
-        case Part::PetSoundChoice:
-            if (hit.index >= 0 && hit.index / 4 < kPetSounds &&
-                hit.index % 4 < kPetSoundChoices) {
-                SetPetSoundSource(hit.index / 4, hit.index % 4);
-            }
-            return true;
         case Part::LyricsAppChip:
-        case Part::VizAppChip:
-        case Part::PetAppChip: {
-            const int list = hit.part == Part::PetAppChip   ? kPetAppList
-                             : hit.part == Part::VizAppChip ? kVizAppList
-                                                            : kLyricsAppList;
+        case Part::VizAppChip: {
+            const int list = hit.part == Part::VizAppChip ? kVizAppList
+                                                          : kLyricsAppList;
             std::vector<LyricsApp>& apps = AppSwitchesOf(list);
             if (hit.index >= 0 && hit.index < (int)apps.size()) {
                 apps[hit.index].off = !apps[hit.index].off;
                 SaveAppSwitchesOf(list);
-                // (The pet's list needs no word to the island.)
                 Island* main = MainIsland();
                 if (main && list == kLyricsAppList) {
                     main->LyricsAppsChanged();
@@ -96972,9 +87785,6 @@ bool ControlPanel::OnKey(WPARAM key) {
     if (m_view == View::Settings && m_profileTyping) {
         typed = &m_profileName;
         edit = &m_profileNameEdit;
-    } else if (m_view == View::Settings && m_petNameTyping) {
-        typed = &m_petNameText;
-        edit = &m_petNameEdit;
     } else if (m_view == View::Settings) {
         typed = &m_search;
         edit = &m_searchEdit;
@@ -97009,13 +87819,6 @@ bool ControlPanel::OnKey(WPARAM key) {
             return true;
         }
     }
-    // The pet's name: Enter keeps it, Escape leaves it as it was.
-    if (m_view == View::Settings && m_petNameTyping) {
-        if (key == VK_RETURN || key == VK_ESCAPE) {
-            EndPetNameEdit(key == VK_RETURN);
-            return true;
-        }
-    }
     // Escape and Backspace go back, like in Windows (Backspace types in the
     // password).
     // Escape leaves editing.
@@ -97040,8 +87843,7 @@ bool ControlPanel::OnKey(WPARAM key) {
     // In the window: Up and Down go through the tabs (nothing searched),
     // Page Up and Page Down scroll; on the setup assistant, Enter is its
     // next step and Escape its Cancel.
-    if (m_windowed && m_view == View::Settings && !m_profileTyping &&
-        !m_petNameTyping) {
+    if (m_windowed && m_view == View::Settings && !m_profileTyping) {
         if ((key == VK_RETURN || key == VK_ESCAPE) &&
             m_settingsTab == kTabSetup && m_search.empty()) {
             PressSetupButton(key == VK_RETURN ? kSetupNext : kSetupCancel);
@@ -97120,14 +87922,6 @@ bool ControlPanel::OnChar(WCHAR c) {
         KeepOneLine(m_profileName);
         return true;
     }
-    if (m_view == View::Settings && m_petNameTyping) {
-        if (!EditTextChar(m_petNameText, m_petNameEdit, c, kPetNameMax,
-                          m_hwnd)) {
-            return false;
-        }
-        KeepOneLine(m_petNameText);
-        return true;
-    }
     if (m_view == View::Settings) {
         constexpr size_t kMaxSearch = 40;
         // (Backspace in an empty search isn't the search's.)
@@ -97184,8 +87978,6 @@ const OwnColorPref* OwnColorPrefOf(int dialog) {
          IslandPref::LyricsColor, 2},
         {kVisualizerColorDialog, IslandPref::VisualizerOwnColor,
          IslandPref::VisualizerColor, 3},
-        {kPetColorDialog, IslandPref::PetOwnColor, IslandPref::PetColor,
-         kPetColorOwn},
         {kViceColorDialog, IslandPref::ViceOwnColor, IslandPref::ViceColors,
          kViceColorOwn},
         {kBatteryColorDialog, IslandPref::BatteryChargeOwnColor,
@@ -97280,29 +88072,6 @@ bool ControlPanel::OnAppMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (!g_settings.islandAiCustom) {
                     SetIslandPref(IslandPref::AiCustom, 1);
                 }
-            }
-            SetForegroundWindow(m_hwnd);
-            Layout();
-            return true;
-        }
-        if (job->sound) {
-            // A sound for an event: a file on this computer, kept and heard.
-            if (job->path.empty()) {
-                // (Canceled.)
-            } else if (!IsLocalDrivePath(job->path)) {
-                m_petSoundNote = Tr(L"Only a file on this computer",
-                                    L"Só um arquivo deste computador");
-            } else if (job->path.size() > kPetSoundPathMost ||
-                       job->purpose < 0 || job->purpose >= kPetSounds) {
-                m_petSoundNote = Tr(L"That path is too long",
-                                    L"Esse caminho é longo demais");
-            } else {
-                m_petSoundNote.clear();
-                PetSoundList sounds = CurrentPetSounds();
-                sounds[job->purpose].source = kPetSourceFile;
-                sounds[job->purpose].path = job->path;
-                SetPetSoundList(EncodePetSoundList(sounds));
-                PetPreviewSound((PetSound)job->purpose);
             }
             SetForegroundWindow(m_hwnd);
             Layout();
@@ -100074,16 +90843,14 @@ void ControlPanel::PrepareLyricsAppIcons() {
     if (!target || !m_wic) {
         return;
     }
-    // (All the lists': the lyrics', the visualizer's and the pet's.)
+    // (Both lists': the lyrics' and the visualizer's.)
     std::vector<LyricsApp> apps = LyricsApps();
-    for (int list = 1; list <= 2; list++) {
-        for (const auto& app : AppSwitchesOf(list)) {
-            if (std::none_of(apps.begin(), apps.end(),
-                             [&](const LyricsApp& other) {
-                                 return other.appId == app.appId;
-                             })) {
-                apps.push_back(app);
-            }
+    for (const auto& app : AppSwitchesOf(kVizAppList)) {
+        if (std::none_of(apps.begin(), apps.end(),
+                         [&](const LyricsApp& other) {
+                             return other.appId == app.appId;
+                         })) {
+            apps.push_back(app);
         }
     }
     std::erase_if(m_lyricsAppIcons, [&](const KeptAppIcon& icon) {
@@ -104054,47 +94821,9 @@ constexpr PrefField kPrefFields[] = {
     {IslandPref::BarAutoHide, &IslandSettings::islandBarAutoHide, 0},
     {IslandPref::GlazeWorkspaces, &IslandSettings::islandGlazeWorkspaces, 0},
     {IslandPref::GlazeHideEmpty, &IslandSettings::islandGlazeHideEmpty, 0},
-    {IslandPref::Pet, &IslandSettings::islandPet, 0},
-    {IslandPref::PetLine, &IslandSettings::islandPetLine, 1},
     {IslandPref::LiveActivities, &IslandSettings::islandLiveActivities, 0},
     {IslandPref::ActivityNotices, &IslandSettings::islandActivityNotices, 0},
     {IslandPref::ActivityCards, &IslandSettings::islandActivityCards, 0},
-    {IslandPref::PetColor, &IslandSettings::islandPetColor, 0,
-     kPetColorChoices - 1},
-    {IslandPref::PetOwnColor, &IslandSettings::islandPetOwnColor, 0x3FD0C9,
-     kPrefColor},
-    {IslandPref::PetPersonality, &IslandSettings::islandPetPersonality, 1, 2},
-    {IslandPref::PetBusyLimit, &IslandSettings::islandPetBusyLimit,
-     kPetBusyDefault, kPetBusyMax, kPetBusyMin},
-    {IslandPref::PetSize, &IslandSettings::islandPetSize, kPetSizeDefault,
-     kPetSizeMax, kPetSizeMin},
-    {IslandPref::PetMoodColor, &IslandSettings::islandPetMoodColor, 1},
-    {IslandPref::PetFollow, &IslandSettings::islandPetFollow, 1},
-    {IslandPref::PetDance, &IslandSettings::islandPetDance, 1},
-    {IslandPref::PetReacts, &IslandSettings::islandPetReacts, 1},
-    {IslandPref::PetLeak, &IslandSettings::islandPetLeak, 0},
-    {IslandPref::PetCarePace, &IslandSettings::islandPetCarePace, 0,
-     kPetCarePaces - 1},
-    {IslandPref::PetCare, &IslandSettings::islandPetCare, 0},
-    {IslandPref::PetGames, &IslandSettings::islandPetGames, 1},
-    {IslandPref::PetSoundVolume, &IslandSettings::islandPetSoundVolume,
-     kPetSoundVolumeDefault, kPetSoundVolumeMax, kPetSoundVolumeMin},
-    {IslandPref::PetSounds, &IslandSettings::islandPetSounds, 0},
-    {IslandPref::PetGlow, &IslandSettings::islandPetGlow, 1},
-    {IslandPref::PetReactAll, &IslandSettings::islandPetReactAll, 1},
-    {IslandPref::PetReactNotify, &IslandSettings::islandPetReactNotify, 1},
-    {IslandPref::PetReactFiles, &IslandSettings::islandPetReactFiles, 1},
-    {IslandPref::PetReactDownload, &IslandSettings::islandPetReactDownload, 1},
-    {IslandPref::PetReactScreenshot, &IslandSettings::islandPetReactScreenshot,
-     1},
-    {IslandPref::PetReactVolume, &IslandSettings::islandPetReactVolume, 1},
-    {IslandPref::PetReactUsb, &IslandSettings::islandPetReactUsb, 1},
-    {IslandPref::PetReactCharger, &IslandSettings::islandPetReactCharger, 1},
-    {IslandPref::PetReactWifiDown, &IslandSettings::islandPetReactWifiDown, 1},
-    {IslandPref::PetReactWifiUp, &IslandSettings::islandPetReactWifiUp, 1},
-    {IslandPref::PetReactSong, &IslandSettings::islandPetReactSong, 1},
-    {IslandPref::PetReactPomodoro, &IslandSettings::islandPetReactPomodoro, 1},
-    {IslandPref::PetReactReminder, &IslandSettings::islandPetReactReminder, 1},
     {IslandPref::NumLock, &IslandSettings::islandNumLock, 0},
     {IslandPref::UsageCpuTemp, &IslandSettings::usageCpuTemp, 0},
     {IslandPref::MediaPanelVolume, &IslandSettings::islandMediaPanelVolume, 1},
@@ -104105,7 +94834,6 @@ constexpr PrefField kPrefFields[] = {
     {IslandPref::TaskDates, &IslandSettings::islandTaskDates, 0},
     {IslandPref::CalendarTasks, &IslandSettings::islandCalendarTasks, 0},
     {IslandPref::CopyCodes, &IslandSettings::islandCopyCodes, 0},
-    {IslandPref::PetAskPlay, &IslandSettings::islandPetAskPlay, 1},
     {IslandPref::AiCustom, &IslandSettings::islandAiCustom, 0},
     {IslandPref::ViceColors, &IslandSettings::islandViceColors, 0,
      kViceColorChoices - 1},
@@ -104131,14 +94859,10 @@ constexpr PrefField kPrefFields[] = {
     {IslandPref::BrightnessStep, &IslandSettings::islandBrightnessStep,
      kBrightnessStepNormal, (int)std::size(kBrightnessSteps) - 1},
     {IslandPref::ActionPages, &IslandSettings::islandActionPages, 0},
-    {IslandPref::PetRoom, &IslandSettings::islandPetRoom, kPetRoomDefault,
-     kPetRoomMax, kPetRoomMin},
     {IslandPref::AiPillLimit, &IslandSettings::islandAiPillLimit,
      kAiPillTighter, kAiPillLimits - 1},
     {IslandPref::AiPillShows, &IslandSettings::islandAiPillShows, 0,
      kAiPillShowings - 1},
-    {IslandPref::PetLineShift, &IslandSettings::islandPetLineShift,
-     kPetLineShiftDefault, kPetLineShiftMax, kPetLineShiftMin},
 };
 static_assert(std::size(kPrefFields) ==
               sizeof(kIslandPrefs) / sizeof(kIslandPrefs[0]));
@@ -104252,22 +94976,6 @@ void SetUiFont(int which, std::wstring family) {
             island.ReformatPanels();
         });
     }
-}
-
-// Faísca's name typed (islandPetName: at most kPetNameMax characters, none
-// is "Faísca"), kept in the profile; every island drawn again with it.
-void SetPetName(std::wstring name) {
-    KeepOneLine(name);
-    const std::wstring kept =
-        name.find_first_not_of(L" \t") == std::wstring::npos
-            ? std::wstring()
-            : PetNameOf(name);
-    if (kept == g_settings.islandPetName) {
-        return;
-    }
-    g_settings.islandPetName = kept;
-    StoreProfileString(L"islandPetName", kept.c_str());
-    ShowPrefsChanged();
 }
 
 // The pictures and colors chosen for single icons kept in the profile, and
@@ -104613,8 +95321,6 @@ constexpr ProfileText kProfileTexts[] = {
     {L"trayPinned", 8192},   {L"trayOrder", 8192},     {L"trayAnchors", 8192},
     {L"islandIconFolder", 1024}, {L"islandIconFiles", kIconFilesRoom},
     {L"islandTextFont", 256},    {L"islandClockFont", 256},
-    {L"islandPetName", 64},
-    {L"islandPetSoundList", kPetSoundListRoom},
 };
 
 // Everything the island's settings choose, the tray icons pinned and their
@@ -104690,8 +95396,6 @@ std::wstring CaptureShownProfile(int id) {
     texts[L"islandIconFiles"] = g_iconFiles.text;
     texts[L"islandTextFont"] = g_textFont;
     texts[L"islandClockFont"] = g_clockFont;
-    texts[L"islandPetName"] = g_settings.islandPetName;
-    texts[L"islandPetSoundList"] = g_settings.islandPetSoundList;
     return CaptureProfile(&texts);
 }
 
@@ -104890,16 +95594,13 @@ bool ProfileChanged(int id) {
 }
 
 // The look's texts read from what is stored: the icons' folder and pictures,
-// the fonts, Faísca's name and her sounds.
+// the fonts.
 void LoadLookTexts() {
     g_iconFolder = GetWholeStringValue(L"islandIconFolder", 1024);
     g_iconFiles = DecodeIconFiles(
         GetWholeStringValue(L"islandIconFiles", kIconFilesRoom));
     g_textFont = GetWholeStringValue(L"islandTextFont", 256);
     g_clockFont = GetWholeStringValue(L"islandClockFont", 256);
-    g_settings.islandPetName = GetWholeStringValue(L"islandPetName", 64);
-    g_settings.islandPetSoundList = GetWholeStringValue(
-        L"islandPetSoundList", kPetSoundListRoom);
 }
 
 // Puts settings captured by CaptureProfile back: each option the way it's
@@ -105060,10 +95761,8 @@ constexpr BackupValue kBackupValues[] = {
     {L"alarms", 4096, 0, true},
     {L"lyricsApps", kLyricsAppsRoom, 0, true},
     {L"vizApps", kLyricsAppsRoom, 0, true},
-    {L"petMusicApps", kLyricsAppsRoom, 0, true},
     {L"commands", 1024 * 1024, 0, true},
     {L"autoProfiles", 8192},
-    {kPetSinceKey, 0, 0},       {kPetRecordsKey, 4096},
 };
 constexpr WCHAR kBackupHeader[] = L"Mac Island & Dock backup";
 
@@ -105190,15 +95889,13 @@ bool RestoreBackup(const std::wstring& text) {
         }
     }
     // Notes, tasks, the calendar's events, the alarms, the timer's lengths,
-    // the lyrics' apps, Faísca's sounds: read again as the island starts
-    // again.
+    // the lyrics' apps: read again as the island starts again.
     g_eventsLoaded = false;
     g_alarmsRead = false;
     g_timer.lengthsLoaded = false;
     for (AppSwitchList& switches : g_appSwitches) {
         switches.read = false;
     }
-    g_petSoundsRead = false;
     LoadIgnoredUpdates();
     RestartIslandSoon();
     return true;
@@ -105459,13 +96156,6 @@ IslandLook LookFromProfile(int id) {
     }
     if (const auto it = texts.find(L"islandClockFont"); it != texts.end()) {
         g_clockFont = it->second;
-    }
-    if (const auto it = texts.find(L"islandPetName"); it != texts.end()) {
-        g_settings.islandPetName = it->second;
-    }
-    if (const auto it = texts.find(L"islandPetSoundList");
-        it != texts.end()) {
-        g_settings.islandPetSoundList = it->second;
     }
     IslandLook look = CaptureLook();
     PutLook(main);
@@ -106980,8 +97670,6 @@ bool Island::GroupWanted(PillGroup group) const {
             return g_settings.islandShelf && !Shelf().empty();
         case PillGroup::Launcher:
             return g_settings.islandLauncher;
-        case PillGroup::Pet:
-            return g_settings.islandPet;
         case PillGroup::GlazeWorkspaces: {
             // (Only while GlazeWM runs and manages this monitor with more
             // than one workspace; not upright, where a row of dots doesn't
@@ -107021,12 +97709,6 @@ void Island::UpdateUsageWatch() {
         // (or all of it, shown for an app), or its panel is open; every
         // second with the panel open (even when none of it is on the
         // pill).
-        // (Faísca reacting to the PC while she's seen, the GPU's use
-        // too: see PetBusy.)
-        if (island.PetReactsNow()) {
-            wanted = true;
-            gpu = true;
-        }
         const bool shown = AnyUsageShown();
         if (shown || island.PlaceShows(PillGroup::Usage)) {
             wanted = true;
@@ -107094,20 +97776,6 @@ void Island::StopUsageWatch() {
 // New values measured: shown if they changed.
 void Island::OnUsage() {
     const UsageDetails usage = GetUsage();
-    // Faísca working hard (islandPetReacts, see PetBusy); the thread
-    // let go once she no longer needs it.
-    if (PetReactsNow()) {
-        const int use[3] = {usage.cpu, usage.ram, usage.gpu};
-        m_petBusyMood = m_petBusy.Update(NowSeconds(), use,
-                                         g_settings.islandPetBusyLimit);
-    } else {
-        m_petBusy = {};
-        m_petBusyMood = PetMood::Idle;
-        if (m_petUsageWanted) {
-            m_petUsageWanted = false;
-            UpdateUsageWatch();
-        }
-    }
     const int cpu = usage.cpu;
     const int ram = usage.ram;
     const long long vram = usage.vramUsed;
@@ -107240,7 +97908,6 @@ void Island::OnPreferencesChanged() {
         SetClickThrough(false);
     }
     UpdateSharedWatches();
-    UpdateCareWatch();
     // (The launcher turned off: what its panel read let go.)
     if (!g_settings.islandLauncher && !m_launcherPanel.IsOpen()) {
         m_launcherPanel.Release();
@@ -107660,156 +98327,6 @@ void Island::UpdateRecycleWatch() {
     StartRecycleCount();
 }
 
-// The PC did something she may react to (see PetReaction): once per kind on
-// this island, never in its first moments or right after the PC woke up,
-// and not again within the kind's gap. PetReact decides whether she shows
-// here. False when it didn't go on.
-bool Island::PetHears(PetReaction reaction) {
-    const int kind = (int)reaction;
-    if (!PetListens() || kind < 0 || kind >= kPetEventKinds) {
-        return false;
-    }
-    const double now = NowSeconds();
-    if (!PetEventOpen(now, m_petHearsFrom, g_petResumedAt, m_petHeardAt[kind],
-                      PetEventGap(reaction))) {
-        return false;
-    }
-    m_petHeardAt[kind] = now;
-    PetReact(reaction);
-    return true;
-}
-
-// Every island hears it, each as itself (the ones without her ignore it):
-// for what the main island learns for all of them.
-void Island::PetHearsAll(PetReaction reaction) {
-    ForEachIsland([reaction](Island& island) { island.PetHears(reaction); });
-}
-
-void PetHearsFileMove() {
-    Island::PetHearsAll(PetReaction::FileMove);
-}
-
-// What the pill shows of the volume, to tell a change from the same word
-// again; empty while she doesn't listen (nothing is built then).
-std::wstring Island::PetVolumeKey() const {
-    return PetListens() ? m_volumeGlyph + m_volumeText.text : std::wstring();
-}
-
-void Island::PetVolumeHeard(const std::wstring& before) {
-    if (!before.empty() && before != PetVolumeKey()) {
-        PetHears(PetReaction::Volume);
-    }
-}
-
-// The internet lost (not just a network changing: connecting doesn't count)
-// and back, as the pill's network state moves (see UpdateNetwork). The end
-// is told only for a loss she was told of, so the first state after the
-// island starts, or after a wake-up, says nothing.
-void Island::PetNetworkStep() {
-    const bool online = m_netState == NetState::Online;
-    const bool lost = !online && m_netState != NetState::Connecting;
-    if (!PetListens()) {
-        m_petNetLost = false;
-    } else if (online && m_petNetLost) {
-        m_petNetLost = false;
-        PetHears(PetReaction::WifiUp);
-    } else if (lost && m_petNetUp) {
-        m_petNetLost = PetHears(PetReaction::WifiDown);
-    }
-    if (online || lost) {
-        m_petNetUp = online;
-    }
-}
-
-// A drive arrived (WM_DEVICECHANGE reaches every island's window; not
-// network drives).
-void Island::PetDeviceStep(WPARAM event, LPARAM data) {
-    const auto* header = (const DEV_BROADCAST_HDR*)data;
-    if (event != DBT_DEVICEARRIVAL || !PetListens() || !header ||
-        header->dbch_devicetype != DBT_DEVTYP_VOLUME) {
-        return;
-    }
-    const auto* volume = (const DEV_BROADCAST_VOLUME*)header;
-    if (!(volume->dbcv_flags & DBTF_NET) && volume->dbcv_unitmask) {
-        PetHears(PetReaction::Usb);
-    }
-}
-
-// The power source turned to the wall (the setting's data: 0 the wall, 1 the
-// battery, 2 a UPS). It comes once as the island starts too: kept quiet by
-// the first moments.
-void Island::PetPowerStep(const POWERBROADCAST_SETTING* setting) {
-    if (setting && PetListens() &&
-        IsEqualGUID(setting->PowerSetting, kGUID_AcDcPowerSource) &&
-        setting->DataLength >= sizeof(DWORD) &&
-        *(const DWORD*)setting->Data == 0) {
-        PetHears(PetReaction::Charger);
-    }
-}
-
-// A picture came on the clipboard and the Snipping Tool (Win+Shift+S) or
-// Print Screen made it: nobody owns the clipboard then, or Explorer does.
-// The clipboard isn't opened.
-void Island::PetClipboardStep() {
-    if (!PetListens() || (!IsClipboardFormatAvailable(CF_DIB) &&
-                          !IsClipboardFormatAvailable(CF_BITMAP))) {
-        return;
-    }
-    const HWND owner = GetClipboardOwner();
-    const std::wstring app = WindowAppKey(owner);
-    if (!owner || StrStrI(app.c_str(), L"ScreenSketch") ||
-        StrStrI(app.c_str(), L"ScreenClipping") ||
-        StrStrI(app.c_str(), L"SnippingTool") ||
-        StrStrI(app.c_str(), L"explorer")) {
-        PetHears(PetReaction::Screenshot);
-    }
-}
-
-// An app heard playing is listed for her, not chosen, while she's on (so the
-// settings can offer it); looked at once per app (see PetMusicApps).
-void Island::PetNoteMusicApp() {
-    const MediaState& state = m_mediaState;
-    if (!g_settings.islandPet || !state.present || !state.playing ||
-        state.appId == m_petMusicNoted) {
-        return;
-    }
-    m_petMusicNoted = state.appId;
-    if (NoteAppSwitchOf(kPetAppList, state.appId)) {
-        RefreshLyricsAppsSetting();
-    }
-}
-
-// The song changed: another one of the same app and source (not the first
-// one seen, a pause, a seek, the cover alone, a video or another app), like
-// the song notice's rule (see NoteSongChange), with that option off too. Only
-// for the apps chosen under "Apps she dances to" (none chosen: never).
-void Island::PetSongStep() {
-    if (!PetListens()) {
-        if (!m_petSongKey.empty()) {
-            m_petSongKey.clear();
-        }
-        return;
-    }
-    const MediaState& state = m_mediaState;
-    if (!state.present || state.title.empty() || state.video ||
-        !PetMusicAppOn(state.appId)) {
-        return;
-    }
-    const std::wstring key =
-        state.appId + L"|" + state.title + L"|" + state.artist;
-    if (key == m_petSongKey) {
-        return;
-    }
-    const bool another = !m_petSongKey.empty() && m_petSongApp == state.appId &&
-                         m_petSongSource == state.sourceIndex;
-    m_petSongKey = key;
-    m_petSongApp = state.appId;
-    m_petSongSource = state.sourceIndex;
-    if (another && state.playing) {
-        PetHears(PetReaction::Song);
-    }
-}
-
 void Island::TellExplorerProgress() {
     if (!m_hwnd) {
         return;
@@ -107817,14 +98334,8 @@ void Island::TellExplorerProgress() {
     if (RunOnMain(&Island::TellExplorerProgress)) {
         return;
     }
-    // (Faísca uses it while she reacts to files or downloads.)
-    const int wanted = AnyIslandLook([](Island& island) {
-                           return g_settings.islandDownloadFill ||
-                                  (island.PetListens() &&
-                                   (PetReactionOn(
-                                        (int)PetReaction::FileCopy) ||
-                                    PetReactionOn(
-                                        (int)PetReaction::Download)));
+    const int wanted = AnyIslandLook([](Island&) {
+                           return g_settings.islandDownloadFill;
                        })
                            ? 1
                            : 0;
@@ -108537,7 +99048,6 @@ void Island::Destroy() {
         DestroyWindow(m_bannerWnd);
         m_bannerWnd = nullptr;
     }
-    StopCareWatch();
     StopStatusWatch();
     if (m_main) {
         g_lyricsStop = true;
@@ -108682,7 +99192,7 @@ void Island::Destroy() {
         StopPrivacyWatch();
     }
     for (HWND* window :
-         {&m_petWnd, &m_bubbleWnd, &m_glassStrip, &m_tipWnd}) {
+         {&m_bubbleWnd, &m_glassStrip, &m_tipWnd}) {
         if (*window) {
             DestroyWindow(*window);
             *window = nullptr;
@@ -108878,7 +99388,7 @@ void Island::UpdateAutoHide() {
     {
         const bool line = BarHidesToLine();
         const bool lost = m_barLineWas && !line && m_barHidden &&
-                          !g_settings.islandHideClock && !PetOnLine();
+                          !g_settings.islandHideClock;
         m_barLineWas = line;
         if (lost) {
             SetBarHidden(false);
@@ -109051,21 +99561,18 @@ void Island::CheckBarAutoHide() {
 // (the user's minimizing shows the line), the Island or the Fixed style
 // along the top or bottom edge, without a window under it. The Bar, hidden
 // by the minimize shortcut, closes into it (a window under it: it goes
-// altogether, see CheckShown). The same small pill shows a timer, what's
-// playing or the pet (islandPet).
+// altogether, see CheckShown). The same small pill shows a timer or
+// what's playing.
 bool Island::HiddenClockWanted() const {
-    return HiddenTimeWanted() || TimerLineWanted() || MusicLineWanted() ||
-           PetWanted();
+    return HiddenTimeWanted() || TimerLineWanted() || MusicLineWanted();
 }
 
 bool Island::HiddenTimeWanted() const {
     if (m_bar) {
         // (The Bar hiding as its line shows the line over a window, like the
         // Island: the time only on the desktop.)
-        // (The pet too shows over a window: the time then goes.)
         return g_settings.islandHideClock && m_barHidden &&
-               !((BarHidesToLine() || PetOnLine()) &&
-                 m_hiddenClockCovered);
+               !(BarHidesToLine() && m_hiddenClockCovered);
     }
     return g_settings.islandHideClock && g_settings.islandAutoHide &&
            m_minimized && m_autoHidden && !m_bar && m_notch < 0 &&
@@ -109115,40 +99622,9 @@ bool Island::MusicLineWanted(bool anyApp) const {
 // since its frames last looked (they keep it, see AnimationFrame).
 bool Island::HiddenMusicChanged() const {
     const bool music = MusicLineWanted();
-    const bool pet = PetWanted();
-    return music != m_hiddenMusic || pet != m_hiddenPet ||
-           ((music || pet) && !HiddenTimeWanted() && !TimerLineWanted()) !=
+    return music != m_hiddenMusic ||
+           (music && !HiddenTimeWanted() && !TimerLineWanted()) !=
                m_hiddenMusicAlone;
-}
-
-// Faísca on the minimized line too (islandPetLine, #7045): the
-// Island and the Fixed style's line, however it was minimized and with
-// windows under it too, like a timer's; with notches, on the one whose line
-// opens the island (see PetHere); the hidden Bar (it then stays shown, see
-// BarHiddenShows). Upright too: the face stays upright.
-bool Island::PetWanted() const {
-    if (!PetOnLine()) {
-        return false;
-    }
-    if (m_bar) {
-        return m_barHidden;
-    }
-    return m_minimized && LineOpens() && PetHere();
-}
-
-// One pet for the notches: the notch chosen to open the island
-// (islandNotchOpen), else the bell's.
-bool Island::PetHere() const {
-    if (m_notch < 0) {
-        return true;
-    }
-    const int only = g_settings.islandNotchOpen - 1;
-    const std::vector<int> places = NotchPlaces(m_notchCount);
-    if (only >= 0 &&
-        std::find(places.begin(), places.end(), only) != places.end()) {
-        return m_notch == only;
-    }
-    return !m_notchBase;
 }
 
 // What the small pill says: the time, the timer's (see TimerLineWanted), or
@@ -109187,9 +99663,7 @@ void Island::DrawHiddenPillContents(ID2D1RenderTarget* target,
         TimerLineWanted() ? PillTimers() : std::vector<TimerMode>{};
     const float ring = timers.empty() ? 0 : HiddenRingSize(scale);
     const float gap = timers.empty() ? 0 : std::round(6 * scale);
-    // (The pet first, at the left end, see PetWanted.)
-    const float pet = m_hiddenPet ? PetContent(scale) : 0;
-    // (Then what's playing's cover and bars, see MusicLineWanted.)
+    // (First what's playing's cover and bars, see MusicLineWanted.)
     const float music =
         m_hiddenMusic
             ? MusicLineContent(VizLook(scale * kMusicLineBarsScale).total,
@@ -109198,10 +99672,6 @@ void Island::DrawHiddenPillContents(ID2D1RenderTarget* target,
     const float musicGap =
         music > 0 && (ring > 0 || metrics.width > 0) ? std::round(8 * scale)
                                                      : 0;
-    const float petGap =
-        pet > 0 && (music > 0 || ring > 0 || metrics.width > 0)
-            ? std::round(8 * scale)
-            : 0;
     // (Only what's on the screen: against its edge, the rest is past it.)
     const float shownTop = std::max(rect.top, 0.0f);
     const float shownBottom = std::min(rect.bottom, (float)m_size.cy);
@@ -109212,34 +99682,14 @@ void Island::DrawHiddenPillContents(ID2D1RenderTarget* target,
         shownRight = std::min(rect.right, (float)m_size.cx);
     }
     const float middleY = (shownTop + shownBottom) / 2;
-    // The Bar upright: the pet over the time, both in the middle.
-    if (m_vertical && pet > 0 && metrics.width > 0) {
-        const float face = PetHeight(scale);
-        const float textHeight = std::ceil(metrics.height);
-        const float between = std::round(6 * scale);
-        const float top = std::round(
-            (shownTop + shownBottom - face - between - textHeight) / 2);
-        DrawLinePet(target, (shownLeft + shownRight) / 2, top + face / 2,
-                    opacity, scale);
-        brush->SetColor(Fg(opacity));
-        target->DrawTextLayout(
-            {std::round((shownLeft + shownRight - metrics.width) / 2 -
-                        metrics.left),
-             top + face + between - metrics.top},
-            m_hiddenClockLayout.get(), brush);
-        return;
-    }
     const float start =
-        std::round((shownLeft + shownRight - pet - petGap - music -
-                    musicGap - metrics.width - ring - gap) /
+        std::round((shownLeft + shownRight - music - musicGap -
+                    metrics.width - ring - gap) /
                    2);
-    const float left = start + pet + petGap + music + musicGap;
-    if (pet > 0) {
-        DrawLinePet(target, start + pet / 2, middleY, opacity, scale);
-    }
+    const float left = start + music + musicGap;
     if (music > 0) {
-        DrawHiddenMusic(target, brush, start + pet + petGap, shownTop,
-                        shownBottom, opacity, scale);
+        DrawHiddenMusic(target, brush, start, shownTop, shownBottom, opacity,
+                        scale);
     }
     if (!timers.empty()) {
         const TimerMode mode = timers[0];
@@ -109333,108 +99783,10 @@ void Island::DrawHiddenMusic(ID2D1RenderTarget* target,
     }
 }
 
-// What Faísca did lately and why (her reactions, a notification, waking
-// up, a sound she made by herself), the newest first, for her panel: when
-// (the time as Windows writes it), what, her sound then and what became of
-// it. On the island's thread; g_petLogChanges counts the changes. The same
-// thing from several islands within a second is one (a sound played by
-// one of them wins).
-struct PetLogEntry {
-    std::wstring at;
-    std::wstring what;
-    PetSound sound;
-    PetSoundOutcome outcome;
-};
-constexpr size_t kPetLogMost = 3;
-std::vector<PetLogEntry> g_petLog;
-unsigned g_petLogChanges = 0;
-double g_petLogAt = -10;
-
-void PetLogNote(const std::wstring& what,
-                PetSound sound,
-                PetSoundOutcome outcome) {
-    const double now = NowSeconds();
-    if (!g_petLog.empty() && g_petLog.front().what == what &&
-        now - g_petLogAt < 1) {
-        if (outcome == PetSoundOutcome::Played &&
-            g_petLog.front().outcome != outcome) {
-            g_petLog.front().sound = sound;
-            g_petLog.front().outcome = outcome;
-            g_petLogChanges++;
-        }
-        return;
-    }
-    SYSTEMTIME time{};
-    GetLocalTime(&time);
-    WCHAR at[32] = {};
-    if (!GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &time,
-                         nullptr, at, ARRAYSIZE(at))) {
-        swprintf_s(at, L"%02u:%02u", time.wHour, time.wMinute);
-    }
-    g_petLog.insert(g_petLog.begin(), {at, what, sound, outcome});
-    if (g_petLog.size() > kPetLogMost) {
-        g_petLog.resize(kPetLogMost);
-    }
-    g_petLogAt = now;
-    g_petLogChanges++;
-}
-
-// One of her sounds (see PetPlaySound) as this island's profile wants it
-// (its sounds and that event on), once even when several islands show her:
-// the same sound again within half a second isn't played. Each island
-// decides for itself before it takes its turn; what became of it is told.
-PetSoundOutcome PetSay(PetSound sound) {
-    static double said[(int)PetSound::Count + 1] = {};
-    if (sound == PetSound::Count) {
-        return PetSoundOutcome::None;
-    }
-    PetSoundRefresh();
-    if (!g_petSoundsOn.load(std::memory_order_relaxed)) {
-        return PetSoundOutcome::Off;
-    }
-    AcquireSRWLockShared(&g_petSoundSetupLock);
-    const bool on = g_petSoundSetup.list[(int)sound].on;
-    ReleaseSRWLockShared(&g_petSoundSetupLock);
-    if (!on) {
-        return PetSoundOutcome::EventOff;
-    }
-    const double now = NowSeconds();
-    double& last = said[(int)sound];
-    if (last > 0 && now - last < 0.5) {
-        return PetSoundOutcome::None;
-    }
-    last = now;
-    return PetPlaySound(sound);
-}
-
-// A reaction's care given once even when several islands show her (her care
-// is one for the whole computer), by the first island whose profile looks
-// after her (see Island::PetReact).
-bool PetCareTurn(PetReaction reaction) {
-    static double given[kPetReactions] = {};
-    const double now = NowSeconds();
-    double& last = given[(int)reaction];
-    if (last > 0 && now - last < 0.5) {
-        return false;
-    }
-    last = now;
-    return true;
-}
-
-// Her own window reaches this many times her height around her (her
-// halo, rings, hops, sparks, pictures and the ask bubble under her).
-constexpr float kPetWindowReach = 1.9f;
-
-// What of the pets an island's frame drew (see Island::m_petKinds): the
-// pill's, the minimized line's, her light in the pill's background.
-constexpr int kPetDrawnPill = 1;
-constexpr int kPetDrawnLine = 2;
-constexpr int kPetDrawnWash = 4;
-
 // Where `rect` lands on the window (its pixels, through the target's
-// transform `turn`: upright, jiggling), with kPetAreaEdge pixels more for
+// transform `turn`: upright, jiggling), with kAreaEdge pixels more for
 // the smoothed edges.
-constexpr LONG kPetAreaEdge = 2;
+constexpr LONG kAreaEdge = 2;
 RECT TransformedBox(const D2D1::Matrix3x2F& turn, const D2D1_RECT_F& rect) {
     const D2D1_POINT_2F corners[] = {
         turn.TransformPoint({rect.left, rect.top}),
@@ -109448,553 +99800,19 @@ RECT TransformedBox(const D2D1::Matrix3x2F& turn, const D2D1_RECT_F& rect) {
         box.right = std::max(box.right, corner.x);
         box.bottom = std::max(box.bottom, corner.y);
     }
-    return {(LONG)std::floor(box.left) - kPetAreaEdge,
-            (LONG)std::floor(box.top) - kPetAreaEdge,
-            (LONG)std::ceil(box.right) + kPetAreaEdge,
-            (LONG)std::ceil(box.bottom) + kPetAreaEdge};
+    return {(LONG)std::floor(box.left) - kAreaEdge,
+            (LONG)std::floor(box.top) - kAreaEdge,
+            (LONG)std::ceil(box.right) + kAreaEdge,
+            (LONG)std::ceil(box.bottom) + kAreaEdge};
 }
 
-// Where a pet's drawing `reach` around `center` lands on the window.
-RECT PetAreaBox(const D2D1::Matrix3x2F& turn,
-                D2D1_POINT_2F center,
-                float reach) {
-    return TransformedBox(turn, {center.x - reach, center.y - reach,
-                                 center.x + reach, center.y + reach});
-}
-
-// A frame where only the pets' pictures changed is drawn again only where
-// they were drawn the last time (`before`, with `kindsBefore`, see
-// Island::Render). It stands if this one drew the same kinds (none came or
-// went), all inside it; else all of it is drawn again.
-bool PetFrameInside(const RECT& before,
-                    int kindsBefore,
-                    const RECT& now,
-                    int kindsNow) {
-    return kindsNow == kindsBefore &&
-           (IsRectEmpty(&now) ||
-            (now.left >= before.left && now.top >= before.top &&
-             now.right <= before.right && now.bottom <= before.bottom));
-}
-
-// The pet as an item of the pill, seen now: on it, the island open, seen
-// and not over a full-screen app.
-bool Island::PetPillShown() const {
-    if (!g_settings.islandPet || m_minimized || m_away || !m_visible ||
-        (m_bar && m_barHidden)) {
-        return false;
-    }
-    return std::any_of(m_slots.begin(), m_slots.end(),
-                       [](const IslandSlot& slot) {
-                           return slot.item == IslandItem::Pet;
-                       });
-}
-
-bool Island::PetsMoving(double now) const {
-    return (PetPillShown() && m_petPill.Moving(now)) ||
-           (PetWanted() && m_petLine.Moving(now));
-}
-
-bool Island::PetAsking(double now) const {
-    return m_petNeedShown != PetNeed::None && AnimationLevel() < 2 &&
-           PetBubbleShown(now - m_petNeedSince, kPetBubblePeriod) > 0;
-}
-
-bool Island::PetMoodPaced(double now) const {
-    return PetMoodMoves(m_petMood, g_settings.islandPetDance,
-                        AnimationLevel()) &&
-           (m_petMood != PetMood::Hungry || PetAsking(now));
-}
-
-// The pets' timer (islandPet): while one of them is seen, none otherwise;
-// at a picture's pace while one moves (a reaction, the eyes following the
-// mouse, a blink), dances, works hard or asks for something, slower asleep.
-// It alone gives her frames: the island's own frames (at the display's
-// rate) would draw the whole island up to 144 times a second for her.
-void Island::UpdatePetTimer() {
-    const bool run =
-        m_hwnd && m_visible && !m_away && (PetPillShown() || PetWanted());
-    const double now = NowSeconds();
-    const UINT ms =
-        !run ? 0
-        : PetMoodPaced(now) || PetAsking(now) || PetsMoving(now)
-            ? kPetFrameMs
-        : m_petMood == PetMood::Sleep ? kPetSleepMs
-        : m_petFollowing              ? kPetPollMs
-                                      : kPetIdleMs;
-    if (ms == m_petTimerMs) {
-        return;
-    }
-    const bool was = m_petTimerOn;
-    m_petTimerMs = ms;
-    m_petTimerOn = run;
-    if (run) {
-        SetTimer(m_hwnd, kPetTimerId, ms, nullptr);
-        if (!was) {
-            m_petSteppedAt = NowSeconds();
-            m_petSlowAt = 0;
-            m_petNotifyPending = false;
-            const uint32_t seed =
-                (uint32_t)(GetTickCount64() ^ (uintptr_t)this) | 1;
-            m_petPill.random = seed;
-            m_petLine.random = seed ^ 0x5BD1E995;
-        }
-    } else if (m_hwnd) {
-        KillTimer(m_hwnd, kPetTimerId);
-    }
-}
-
-// Each kPetPollMs while a pet is seen (faster while one moves all the time,
-// slower asleep): the usage thread asked for or not, the mouse and the
-// keyboard still long enough to fall asleep (or used again: awake), the
-// slower things once a second (the battery, Do not disturb), a
-// notification's turn, the pets stepped; a picture only when one moves.
-void Island::PetTick() {
-    UpdatePetTimer();
-    if (!m_petTimerOn) {
-        return;
-    }
-    const double now = NowSeconds();
-    if (m_petUsageWanted != PetReactsNow()) {
-        m_petUsageWanted = PetReactsNow();
-        UpdateUsageWatch();
-    }
-    LASTINPUTINFO input{sizeof(input)};
-    const bool asleep = GetLastInputInfo(&input) &&
-                        (GetTickCount() - input.dwTime) / 1000.0 >=
-                            kPetSleepSeconds;
-    // (Woken: startled for a moment.)
-    if (m_petAsleep && !asleep) {
-        m_petPill.Trigger(now, PetEvent::Wake);
-        m_petLine.Trigger(now, PetEvent::Wake);
-        m_petPill.Emote(now, PetEmotion::Startled, 0.6);
-        m_petLine.Emote(now, PetEmotion::Startled, 0.6);
-        PetLogNote(Tr(L"She woke up: you came back",
-                      L"Ela acordou: você voltou"),
-                   PetSound::Startled, PetSay(PetSound::Startled));
-    }
-    m_petAsleep = asleep;
-    if (now - m_petSlowAt >= 1) {
-        m_petSlowAt = now;
-        SYSTEM_POWER_STATUS power{};
-        m_petTired = GetSystemPowerStatus(&power) &&
-                     !(power.BatteryFlag & 128) && power.BatteryFlag != 255 &&
-                     power.BatteryLifePercent < 20 && power.ACLineStatus != 1;
-        m_petQuiet = IsIslandQuiet();
-    }
-    // (Not while the pill is the banner: it couldn't be seen.)
-    if (m_petNotifyPending && now - m_petNotifyAt >= 0.3 && !m_bannerWanted &&
-        m_bannerAmount < 0.01) {
-        m_petNotifyPending = false;
-        if (!m_petAsleep) {
-            m_petPill.Trigger(now, PetEvent::Notify);
-            m_petLine.Trigger(now, PetEvent::Notify);
-            PetLogNote(Tr(L"A new notification", L"Uma notificação nova"),
-                       PetSound::Notify, PetSay(PetSound::Notify));
-        }
-    }
-    // Petted on the pill: the mouse moving over her (nothing while it rests
-    // there), love going up slowly with her care on; her care kept now and
-    // then (see kPetCareSaveSeconds).
-    POINT cursor{};
-    if (PetPillShown() && m_petPillSize > 0 && GetCursorPos(&cursor) &&
-        (cursor.x != m_petStrokeAt.x || cursor.y != m_petStrokeAt.y)) {
-        m_petStrokeAt = cursor;
-        const float dx = cursor.x - (m_position.x + m_petPillCenter.x);
-        const float dy = cursor.y - (m_position.y + m_petPillCenter.y);
-        if (std::hypot(dx, dy) <= m_petPillSize * 0.6f &&
-            AnimationLevel() < 2) {
-            const double dt = std::clamp(now - m_petSteppedAt, 0.0, 0.25);
-            m_petPill.Pet(dt);
-            if (g_settings.islandPetCare && m_petPill.stroke > 1) {
-                PetCareGive(kPetLove, kPetCarePetting * (float)dt);
-                if (g_settings.islandPetGames) {
-                    PetCareGive(kPetFun, kPetFunPetting * (float)dt);
-                }
-            }
-        }
-    }
-    // Dancing to music: a tiny bit of fun (her games on).
-    if (g_settings.islandPetCare && g_settings.islandPetGames &&
-        g_settings.islandPetDance && m_petMood == PetMood::Music) {
-        PetCareGive(kPetFun, kPetFunDance * (float)std::clamp(
-                                                now - m_petSteppedAt, 0.0,
-                                                0.25));
-    }
-    if (g_petCare.running &&
-        PetCareClock() - g_petCare.savedAt >= kPetCareSaveSeconds) {
-        PetCareSave();
-    }
-    StepPets(now);
-    // (On the same clock as the island's frames, see AnimationFrame: one
-    // picture each kPetFrameMs, not one from each.)
-    if ((PetsMoving(now) || PetMoodPaced(now) || PetAsking(now) ||
-         (m_petMood == PetMood::Sleep && AnimationLevel() == 0 &&
-          !m_petSleepStill)) &&
-        now - m_petPictureAt >= kPetFrameMs / 1000.0 - 0.004) {
-        m_petPicture++;
-        m_petPictureAt = now;
-        StartAnimating();
-    }
-    // (Moving now, or still: her pace follows.)
-    UpdatePetTimer();
-}
-
-// The pets seen stepped to `now`: their eyes toward the mouse
-// (islandPetFollow), the mood, the beat the visualizer heard.
-void Island::StepPets(double now) {
-    const double dt = std::clamp(now - m_petSteppedAt, 0.0, 0.25);
-    m_petSteppedAt = now;
-    if (m_vizRunning && m_vizBeats != m_petBeatsSeen) {
-        m_petPill.beat.Heard(m_vizBeatAt);
-        m_petLine.beat.Heard(m_vizBeatAt);
-    }
-    m_petBeatsSeen = m_vizBeats;
-    const PetMood before = m_petMood;
-    m_petMood = PetMoodNow(now);
-    const PetNeed need = m_petMood == PetMood::Hungry    ? PetNeed::Hungry
-                         : m_petMood == PetMood::Thirsty ? PetNeed::Thirsty
-                         : m_petMood == PetMood::Lonely  ? PetNeed::Lonely
-                                                         : PetNeed::None;
-    if (need != m_petNeedShown) {
-        m_petNeedShown = need;
-        m_petNeedSince = now;
-    }
-    // Bored or moping (her fun low): after a minute of it she asks to play
-    // on the pill, two little hops and a pleading look, kPetPleadGap apart
-    // at most for all the islands (islandPetAskPlay); never in Do not
-    // disturb, asleep, over a full-screen app (she isn't shown then) nor
-    // while the pill shows a notification. Nothing else asks for it: no
-    // banner, no notice.
-    const bool bored =
-        m_petMood == PetMood::Bored || m_petMood == PetMood::Moping;
-    if (!bored) {
-        m_petBoredSince = -1;
-    } else if (m_petBoredSince < 0) {
-        m_petBoredSince = now;
-    }
-    if (bored && g_settings.islandPetAskPlay && PetPillShown() &&
-        !m_petQuiet && !m_petAsleep && !m_bannerWanted &&
-        m_bannerAmount < 0.01 && now - m_petBoredSince >= kPetPleadAfter &&
-        now - g_petPleadAt >= kPetPleadGap) {
-        g_petPleadAt = now;
-        m_petPill.Plead(now);
-        PetLogNote(Tr(L"She asked to play", L"Ela pediu para brincar"),
-                   PetSound::Count, PetSoundOutcome::None);
-    }
-    // A long sleep or Do not disturb: drawn still (one more picture as the
-    // z goes).
-    if (m_petMood == PetMood::Sleep && before != PetMood::Sleep) {
-        m_petSleepSince = now;
-    }
-    const bool still =
-        m_petMood == PetMood::Sleep &&
-        (m_petQuiet || now - m_petSleepSince >= kPetSleepStillSeconds);
-    if (still != m_petSleepStill) {
-        m_petSleepStill = still;
-        m_petPicture++;
-        StartAnimating();
-    }
-    const bool asking = PetAsking(now);
-    POINT cursor{};
-    const bool follow = g_settings.islandPetFollow && GetCursorPos(&cursor);
-    m_petFollowing = follow && (cursor.x != m_petCursorSeen.x ||
-                                cursor.y != m_petCursorSeen.y);
-    m_petCursorSeen = cursor;
-    const int level = AnimationLevel();
-    const int personality = g_settings.islandPetPersonality;
-    const bool dance = g_settings.islandPetDance;
-    auto step = [&](PetAnim& anim, D2D1_POINT_2F center, float size) {
-        D2D1_POINT_2F look{};
-        if (follow && size > 0) {
-            look = PetLookAt(cursor.x - (m_position.x + center.x),
-                             cursor.y - (m_position.y + center.y), m_scale);
-        }
-        anim.asking = asking;
-        anim.resting = m_petSleepStill;
-        anim.Step(now, dt, m_petMood, look.x, look.y, dance, personality,
-                  level);
-    };
-    // (Only the pill's pet sends color waves through it.)
-    m_petPill.glowWaves = g_settings.islandPetGlow;
-    if (PetPillShown()) {
-        step(m_petPill, m_petPillCenter, m_petPillSize);
-    }
-    if (PetWanted()) {
-        step(m_petLine, m_petLineCenter, m_petLineSize);
-    }
-    // The sounds she made by herself (a yawn, a sneeze): in her panel's
-    // list when heard.
-    for (PetAnim* anim : {&m_petPill, &m_petLine}) {
-        if (anim->voice != PetSound::Count) {
-            const PetSoundOutcome outcome = PetSay(anim->voice);
-            if (outcome == PetSoundOutcome::Played) {
-                PetLogNote(anim->voice == PetSound::Yawn
-                               ? Tr(L"A yawn, by herself", L"Um bocejo, sozinha")
-                               : Tr(L"A sneeze, by herself",
-                                    L"Um espirro, sozinha"),
-                           anim->voice, outcome);
-            }
-            anim->voice = PetSound::Count;
-        }
-    }
-}
-
-// The mood now (see PetMoodFor): Do not disturb always (it never asks
-// then); the PC's use, the battery and Pomodoro's focus with
-// islandPetReacts.
-PetMood Island::PetMoodNow(double now) const {
-    PetInputs in;
-    in.event = m_petPill.EventOn(now) || m_petLine.EventOn(now);
-    in.quiet = m_petQuiet;
-    in.asleep = m_petAsleep;
-    in.holding = m_petHolding;
-    in.need = PetCareNeed();
-    in.music = PetMusicPlaying();
-    if (g_settings.islandPetReacts) {
-        in.busy = m_petBusyMood;
-        in.tired = m_petTired;
-        in.focus = g_timer.clocks[(int)TimerMode::Pomodoro].running &&
-                   !g_timer.onBreak;
-    }
-    return PetMoodFor(in);
-}
-
-// Her mood now and why (see PetMoodFor), for her panel: "Dancing ·
-// Spotify is playing", "Hot · the processor at 92%".
-std::wstring Island::PetMoodReason() const {
-    const auto percent = [](double value) {
-        return std::to_wstring(std::clamp((int)std::lround(value), 0, 100)) +
-               L"%";
-    };
-    switch (m_petMood) {
-        case PetMood::Notify:
-            return Tr(L"Happy · a notification came",
-                      L"Feliz · chegou uma notificação");
-        case PetMood::Sleep: {
-            if (m_petQuiet) {
-                return Tr(L"Asleep · Do not disturb is on",
-                          L"Dormindo · o Não perturbe está ligado");
-            }
-            LASTINPUTINFO input{sizeof(input)};
-            const DWORD minutes =
-                GetLastInputInfo(&input)
-                    ? (GetTickCount() - input.dwTime) / 60000
-                    : 0;
-            return FilledText(Tr(L"Asleep · no mouse or keyboard for %s min",
-                                 L"Dormindo · sem mouse nem teclado há %s min"),
-                              {std::to_wstring(std::max<DWORD>(minutes, 1))});
-        }
-        case PetMood::Holding:
-            return Tr(L"Holding · something is dragged over the island",
-                      L"Segurando · algo está sendo arrastado sobre a ilha");
-        case PetMood::Hungry:
-            return FilledText(Tr(L"Hungry · food at %s",
-                                 L"Com fome · comida em %s"),
-                              {percent(PetCareNow()[kPetFood])});
-        case PetMood::Thirsty:
-            return FilledText(Tr(L"Thirsty · water at %s",
-                                 L"Com sede · água em %s"),
-                              {percent(PetCareNow()[kPetWater])});
-        case PetMood::Lonely:
-            return FilledText(Tr(L"Lonely · love at %s",
-                                 L"Carente · carinho em %s"),
-                              {percent(PetCareNow()[kPetLove])});
-        case PetMood::Bored:
-        case PetMood::Moping:
-            return FilledText(
-                m_petMood == PetMood::Bored
-                    ? Tr(L"Bored · nobody has played with her for %s h",
-                         L"Entediada · ninguém brinca com ela há %s h")
-                    : Tr(L"Sad · nobody has played with her for %s h",
-                         L"Triste · ninguém brinca com ela há %s h"),
-                {std::to_wstring(PetFunIdleHours(PetCareNow()[kPetFun],
-                                                 g_petCare.pace))});
-        case PetMood::Cpu:
-        case PetMood::Ram:
-        case PetMood::Gpu: {
-            const UsageDetails usage = GetUsage();
-            return m_petMood == PetMood::Cpu
-                       ? FilledText(Tr(L"Hot · the processor at %s",
-                                       L"Com calor · processador em %s"),
-                                    {percent(usage.cpu)})
-                   : m_petMood == PetMood::Ram
-                       ? FilledText(Tr(L"Hot · the memory at %s",
-                                       L"Com calor · memória em %s"),
-                                    {percent(usage.ram)})
-                       : FilledText(Tr(L"Hot · the graphics card at %s",
-                                       L"Com calor · placa de vídeo em %s"),
-                                    {percent(usage.gpu)});
-        }
-        case PetMood::Tired: {
-            SYSTEM_POWER_STATUS power{};
-            GetSystemPowerStatus(&power);
-            return FilledText(Tr(L"Tired · the battery at %s, unplugged",
-                                 L"Cansada · bateria em %s, fora da tomada"),
-                              {percent(power.BatteryLifePercent)});
-        }
-        case PetMood::Focus:
-            return Tr(L"Focused · Pomodoro's focus time",
-                      L"Concentrada · tempo de foco do Pomodoro");
-        case PetMood::Music:
-            return FilledText(g_settings.islandPetDance
-                                  ? Tr(L"Dancing · %s is playing",
-                                       L"Dançando · %s está tocando")
-                                  : Tr(L"Listening · %s is playing",
-                                       L"Ouvindo · %s está tocando"),
-                              {AppDisplayName(m_mediaShown.appId)});
-        default:
-            return Tr(L"Calm · nothing going on",
-                      L"Tranquila · nada acontecendo");
-    }
-}
-
-// A notification came: the pet is told once the banner is away (see
-// PetTick), if she reacts to it (see PetReactionOn); asleep, it sleeps
-// on.
-void Island::PetGlad() {
-    if (m_petTimerOn && PetReactionOn(kPetReactNotify)) {
-        m_petNotifyPending = true;
-        m_petNotifyAt = NowSeconds();
-    }
-}
-
-// How the pets are drawn now, seen as much as `opacity`.
-PetStyle Island::PetStyleNow(float opacity) const {
-    return {PetColor(), g_settings.islandPetMoodColor, g_settings.islandPetLeak,
-            AnimationLevel(), opacity};
-}
-
-// The line's pet in the middle of `centerX`, `centerY` (see PetWanted),
-// moved away from the screen's edge as chosen (see LinePetPlace).
-void Island::DrawLinePet(ID2D1RenderTarget* target,
-                         float centerX,
-                         float centerY,
-                         float opacity,
-                         float scale) {
-    m_petLineCenter =
-        LinePetPlace({centerX, centerY}, scale, m_size, m_vertical,
-                     m_vertical ? m_sideLeft : !AtBottom());
-    m_petLineSize = PetHeight(scale);
-    NotePetArea(target, m_petLineCenter, m_petLineSize * kPetWindowReach,
-                kPetDrawnLine);
-    DrawPetFaisca(target, m_petLineCenter, m_petLineSize, m_petLine,
-                  NowSeconds(), m_petMood, PetStyleNow(opacity));
-}
-
-// The pill's pet in the middle of its slot (upright too: across the pill),
-// as tall as the slot is long allows (her size, islandPetSize, is in it);
-// its glow and hops kept in the pill unless islandPetLeak; what it asks
-// for in a bubble under it. In her own window instead when she may leave
-// the pill or is bigger than it (see PetWindowWanted): the pill only
-// tells it where she is and how seen.
-void Island::DrawPillPet(ID2D1RenderTarget* target,
-                         const IslandSlot& slot,
-                         float opacity) {
-    const float along = m_vertical ? slot.rect.bottom - slot.rect.top
-                                   : slot.rect.right - slot.rect.left;
-    const float h = along / 1.05f;
-    m_petPillCenter = {(slot.rect.left + slot.rect.right) / 2,
-                       (slot.rect.top + slot.rect.bottom) / 2};
-    m_petPillSize = h;
-    if (PetWindowWanted()) {
-        m_petWindowDrawn = true;
-        m_petPillOpacity = opacity;
-        target->GetTransform(&m_petPillTurn);
-        return;
-    }
-    NotePetArea(target, m_petPillCenter, h * kPetWindowReach, kPetDrawnPill);
-    const double now = NowSeconds();
-    target->PushAxisAlignedClip(m_pill, D2D1_ANTIALIAS_MODE_ALIASED);
-    DrawPetFaisca(target, m_petPillCenter, h, m_petPill, now, m_petMood,
-                  PetStyleNow(opacity));
-    target->PopAxisAlignedClip();
-    if (m_petNeedShown != PetNeed::None && opacity > 0.5f) {
-        DrawPetBubble(target, m_petPillCenter, h, m_petNeedShown, now,
-                      m_petNeedSince, kPetBubblePeriod);
-    }
-}
-
-// Her own window over the island: while her glow and hops may leave the
-// pill (islandPetLeak), or she's bigger than it (islandPetSize over 100%).
-// Not while a panel or the settings window is open: they open right under
-// the pill, and her glow would pulse over them.
-bool Island::PetWindowWanted() const {
-    return (g_settings.islandPetLeak || g_settings.islandPetSize > 100) &&
-           !AnyPanelOpen() && !m_settingsWindow.IsOpen();
-}
-
-// Her own window (see PetWindowWanted, m_petWnd): around her, inside her
-// monitor, drawn by the island's target (its third part) right after the
-// island, as see-through as the island; hidden when the pill didn't draw
-// her this time (gone, closed, away over a full-screen app).
-void Island::RenderPetWindow() {
-    const bool drawn = m_petWindowDrawn && !m_away && m_petPillSize > 0;
-    m_petWindowDrawn = false;
-    auto hide = [this] {
-        if (m_petWnd && IsWindowVisible(m_petWnd)) {
-            ShowWindow(m_petWnd, SW_HIDE);
-        }
-    };
-    if (!drawn) {
-        hide();
-        return;
-    }
-    if (!m_petWnd) {
-        // It doesn't take the mouse (the pill under her does); owned by
-        // the island's window, so always just above it.
-        m_petWnd = CreateWindowEx(WS_EX_LAYERED | WS_EX_TRANSPARENT |
-                                      WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                  L"STATIC", nullptr, WS_POPUP, 0, 0, 0, 0,
-                                  m_hwnd, nullptr, nullptr, nullptr);
-        if (!m_petWnd) {
-            return;
-        }
-    }
-    const D2D1_POINT_2F middle = m_petPillTurn.TransformPoint(m_petPillCenter);
-    const float reach = std::ceil(m_petPillSize * kPetWindowReach);
-    const RECT around{m_position.x + (LONG)std::floor(middle.x - reach),
-                      m_position.y + (LONG)std::floor(middle.y - reach),
-                      m_position.x + (LONG)std::ceil(middle.x + reach),
-                      m_position.y + (LONG)std::ceil(middle.y + reach)};
-    RECT box{};
-    if (!IntersectRect(&box, &around, &m_monitor)) {
-        hide();
-        return;
-    }
-    if (!m_canvas.Begin({box.right - box.left, box.bottom - box.top}, 2)) {
-        return;
-    }
-    auto* target = m_canvas.target.get();
-    target->SetTransform(
-        m_petPillTurn *
-        D2D1::Matrix3x2F::Translation((float)(m_position.x - box.left),
-                                      (float)(m_position.y - box.top)));
-    const double now = NowSeconds();
-    DrawPetFaisca(target, m_petPillCenter, m_petPillSize, m_petPill, now,
-                  m_petMood, PetStyleNow(m_petPillOpacity));
-    if (m_petNeedShown != PetNeed::None && m_petPillOpacity > 0.5f) {
-        DrawPetBubble(target, m_petPillCenter, m_petPillSize, m_petNeedShown,
-                      now, m_petNeedSince, kPetBubblePeriod);
-    }
-    const float opacity =
-        m_bar ? (float)std::clamp(m_appear, 0.0, 1.0) : AppearFade();
-    if (m_canvas.End(m_petWnd, {box.left, box.top}, opacity) &&
-        !IsWindowVisible(m_petWnd)) {
-        ShowWindow(m_petWnd, SW_SHOWNOACTIVATE);
-    }
-}
-
-// A pet drawn `reach` around `center` (the target's coordinates now): its
-// place on the window added to this frame's (see m_petArea).
-void Island::NotePetArea(ID2D1RenderTarget* target,
-                         D2D1_POINT_2F center,
-                         float reach,
-                         int kind) {
-    D2D1::Matrix3x2F turn;
-    target->GetTransform(&turn);
-    const RECT box = PetAreaBox(turn, center, reach);
-    UnionRect(&m_petArea, &m_petArea, &box);
-    m_petKinds |= kind;
+// A frame where only the neon's flow changed is drawn again only where it
+// was drawn the last time (`before`, see Island::Render). It stands if this
+// one was drawn all inside it; else all of it is drawn again.
+bool FrameInside(const RECT& before, const RECT& now) {
+    return IsRectEmpty(&now) ||
+           (now.left >= before.left && now.top >= before.top &&
+            now.right <= before.right && now.bottom <= before.bottom);
 }
 
 // The edge facing the screen's middle: the bottom (the top on the lower half
@@ -110026,8 +99844,8 @@ void Island::DrawViceEdge(ID2D1RenderTarget* target,
                  amount, outline, m_viceFlow, m_viceBreath);
 }
 
-// The Vice theme's neon flowing (islandViceFlow): its own timer, like the
-// pet's, only while it's seen moving: the theme shown, the island seen and
+// The Vice theme's neon flowing (islandViceFlow): its own timer,
+// only while it's seen moving: the theme shown, the island seen and
 // not away, its last frame with the neon (not only the minimized line),
 // all the animations on and Windows' energy saver off. Nothing runs
 // otherwise (the island's own frames would draw it at the display's rate).
@@ -110090,1932 +99908,6 @@ void Island::StepViceFlow(double now) {
     m_viceFlowStep++;
 }
 
-// Her light in the background of the pill (`rect` with its `radius`), a
-// notch (`shape`) or the bar, as much as `amount` (see DrawPetWash): only
-// with islandPetGlow, around her slot.
-void Island::DrawPillGlow(ID2D1RenderTarget* target,
-                          const D2D1_RECT_F& rect,
-                          float radius,
-                          ID2D1Geometry* shape,
-                          float amount) {
-    if (!g_settings.islandPet || !g_settings.islandPetGlow ||
-        !PetPillShown()) {
-        return;
-    }
-    for (const IslandSlot& slot : m_slots) {
-        if (slot.item != IslandItem::Pet || slot.alpha < 0.01f) {
-            continue;
-        }
-        const float along = m_vertical ? slot.rect.bottom - slot.rect.top
-                                       : slot.rect.right - slot.rect.left;
-        const D2D1_POINT_2F center{(slot.rect.left + slot.rect.right) / 2,
-                                   (slot.rect.top + slot.rect.bottom) / 2};
-        if (const float reach = DrawPetWash(
-                target, m_petPill, center, along / 1.05f, NowSeconds(),
-                PetStyleNow(slot.alpha), {rect, radius, radius}, shape,
-                amount);
-            reach > 0) {
-            NotePetArea(target, center, reach, kPetDrawnWash);
-        }
-        return;
-    }
-}
-
-// What she reacted to, in a few words (for her panel, see PetLogNote).
-std::wstring PetReactionReason(PetReaction reaction) {
-    switch (reaction) {
-        case PetReaction::FileCopy:
-            return Tr(L"Files are being copied", L"Arquivos sendo copiados");
-        case PetReaction::FileMove:
-            return Tr(L"Files are being moved", L"Arquivos sendo movidos");
-        case PetReaction::Download:
-            return Tr(L"A download finished", L"Um download terminou");
-        case PetReaction::Screenshot:
-            return Tr(L"A screenshot was taken", L"Um print foi tirado");
-        case PetReaction::Volume:
-            return Tr(L"The volume changed", L"O volume mudou");
-        case PetReaction::Usb:
-            return Tr(L"A drive was connected", L"Uma unidade foi conectada");
-        case PetReaction::Charger:
-            return Tr(L"The charger was plugged in", L"O carregador foi ligado");
-        case PetReaction::WifiDown:
-            return Tr(L"The internet went away", L"A internet caiu");
-        case PetReaction::WifiUp:
-            return Tr(L"The internet is back", L"A internet voltou");
-        case PetReaction::Song:
-            return Tr(L"A new song", L"Uma música nova");
-        case PetReaction::PomodoroDone:
-            return Tr(L"A focus time ended", L"Um tempo de foco acabou");
-        case PetReaction::Reminder:
-            return Tr(L"A reminder, an alarm or a timer", L"Um lembrete, alarme ou timer");
-    }
-    return {};
-}
-
-// The PC did something (see PetReaction): her feeling, its picture, a wave
-// through the pill and its sound, only while she's seen here and awake
-// (not asleep, in Do not disturb nor away over a full-screen app), she
-// reacts to the PC and to this (see PetReactionOn); with her care on, a
-// finished download feeds her and the charger gives her energy (once for
-// all the islands, with the sound's turn).
-void Island::PetReact(PetReaction reaction) {
-    const bool pill = PetPillShown();
-    const bool line = PetWanted();
-    if (!g_settings.islandPet || !m_petTimerOn || (!pill && !line) ||
-        m_petAsleep || m_petQuiet || !PetReactionOn((int)reaction)) {
-        return;
-    }
-    const double now = NowSeconds();
-    if (pill) {
-        m_petPill.React(now, reaction);
-    }
-    if (line) {
-        m_petLine.React(now, reaction);
-    }
-    const PetSound sound = PetReactionSound(reaction);
-    PetLogNote(PetReactionReason(reaction), sound, PetSay(sound));
-    if (g_settings.islandPetCare &&
-        (reaction == PetReaction::Download ||
-         reaction == PetReaction::Charger) &&
-        PetCareTurn(reaction)) {
-        if (reaction == PetReaction::Download) {
-            PetCareGive(kPetFood, 6);
-        } else if (reaction == PetReaction::Charger) {
-            PetCareGive(kPetEnergy, 15);
-        }
-    }
-    PetStirred();
-}
-
-// The lowest need under kPetCareLow while she's looked after here (see
-// PetCareNeedOf), her fun with her games on here too; nothing with her care
-// off.
-PetNeed Island::PetCareNeed() const {
-    if (!g_settings.islandPetCare || !g_petCare.running) {
-        return PetNeed::None;
-    }
-    return PetCareNeedOf(PetCareNow(), g_settings.islandPetGames);
-}
-
-// A click on the pet: her panel (see PetPanel), opened or closed.
-void Island::OpenPetPanel() {
-    TogglePanel(m_petPanel, IslandItem::Pet);
-}
-
-// Her care looked after while some island's profile asks for it (islandPet
-// and islandPetCare), at the fastest pace chosen there; the main island's
-// window told of the session locked and unlocked meanwhile (no time goes by
-// for her while it's locked, see WM_WTSSESSION_CHANGE). Her first day is
-// noted once she's turned on (see PetTogetherText). Her fun goes down only
-// while one of those has her games on too.
-void Island::UpdateCareWatch() {
-    if (!m_main) {
-        RunOnMain(&Island::UpdateCareWatch);
-        return;
-    }
-    if (!m_hwnd) {
-        return;
-    }
-    bool pet = false;
-    bool fun = false;
-    int pace = -1;
-    ForEachIsland([&](Island&) {
-        pet = pet || g_settings.islandPet;
-        if (g_settings.islandPet && g_settings.islandPetCare) {
-            pace = std::max(pace, g_settings.islandPetCarePace);
-            fun = fun || g_settings.islandPetGames;
-        }
-    });
-    if (pet && Wh_GetIntValue(kPetSinceKey, 0) == 0) {
-        Wh_SetIntValue(kPetSinceKey, PetToday());
-    }
-    if (pace < 0) {
-        StopCareWatch();
-        return;
-    }
-    PetCareLoad();
-    if (!g_petCare.running) {
-        g_petCare.running = true;
-        g_petCare.paused = false;
-        g_petCare.at = g_petCare.savedAt = PetCareClock();
-        g_petCare.pace = pace;
-        g_petCare.fun = fun;
-        m_sessionWatched = WatchSessionLock(m_hwnd, true);
-        if (!m_sessionWatched) {
-            IslandLog(L"The session's lock couldn't be watched");
-        }
-    } else if (pace != g_petCare.pace || fun != g_petCare.fun) {
-        PetCareSettle();
-        g_petCare.pace = pace;
-        g_petCare.fun = fun;
-    }
-}
-
-// Her care kept and no longer looked after (turned off, or the island
-// going).
-void Island::StopCareWatch() {
-    if (!m_main || !g_petCare.running) {
-        return;
-    }
-    PetCareSave();
-    g_petCare.running = false;
-    g_petCare.paused = false;
-    if (m_sessionWatched) {
-        WatchSessionLock(m_hwnd, false);
-        m_sessionWatched = false;
-    }
-}
-
-// A laid out text's width and height (nothing for none).
-D2D1_SIZE_F PetTextSize(IDWriteTextLayout* layout) {
-    DWRITE_TEXT_METRICS metrics{};
-    if (layout) {
-        layout->GetMetrics(&metrics);
-    }
-    return {metrics.widthIncludingTrailingWhitespace, metrics.height};
-}
-
-bool PetPanel::CareShown() const {
-    return g_settings.islandPetCare && g_petCare.running;
-}
-
-// Her fun's vial and what fills it: with her care and her games on.
-bool PetPanel::FunShown() const {
-    return CareShown() && g_settings.islandPetGames;
-}
-
-winrt::com_ptr<IDWriteTextLayout> PetPanel::Text(const std::wstring& text,
-                                                 IDWriteTextFormat* format,
-                                                 float width,
-                                                 float height,
-                                                 bool wrap) const {
-    winrt::com_ptr<IDWriteTextLayout> layout;
-    if (!format || !m_dwrite ||
-        FAILED(m_dwrite->CreateTextLayout(
-            text.c_str(), (UINT32)text.size(), format, std::max(width, 1.0f),
-            std::max(height, 1.0f), layout.put()))) {
-        return nullptr;
-    }
-    if (wrap) {
-        layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
-        layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-    }
-    return layout;
-}
-
-void PetPanel::Prepare(float scale) {
-    if (FormatsStale(scale)) {
-        const float s = scale;
-        constexpr auto kLeading = DWRITE_TEXT_ALIGNMENT_LEADING;
-        constexpr auto kSemi = DWRITE_FONT_WEIGHT_SEMI_BOLD;
-        constexpr auto kNormal = DWRITE_FONT_WEIGHT_NORMAL;
-        m_nameFormat =
-            MakeFormat(L"Segoe UI Variable Display", kSemi, 24 * s, kLeading);
-        m_textFormat =
-            MakeFormat(L"Segoe UI Variable Text", kNormal, 15 * s, kLeading);
-        m_smallFormat =
-            MakeFormat(L"Segoe UI Variable Text", kNormal, 12.5f * s, kLeading);
-        m_smallRight = MakeFormat(L"Segoe UI Variable Text", kNormal, 12.5f * s,
-                                  DWRITE_TEXT_ALIGNMENT_TRAILING);
-        m_valueFormat = MakeFormat(L"Segoe UI Variable Text", kSemi, 12 * s);
-        m_labelFormat =
-            MakeFormat(L"Segoe UI Variable Text", kNormal, 11.5f * s);
-        m_actFormat = MakeFormat(L"Segoe UI Variable Text", kSemi, 12.5f * s);
-        m_tabFormat = MakeFormat(L"Segoe UI Variable Text", kSemi, 13 * s);
-        m_titleFormat =
-            MakeFormat(L"Segoe UI Variable Display", kSemi, 17 * s, kLeading);
-        m_glyphFormat = MakeFormat(IconFont(), kNormal, 13 * s);
-    }
-    m_games.Prepare(m_dwrite);
-    Layout();
-    if (m_gamesView) {
-        m_games.Resize(StageSize(), scale);
-    }
-}
-
-// Where everything goes in both views (pixels, each in its own coordinates),
-// and the panel's size for the one it is going to.
-void PetPanel::Layout() {
-    LayoutHome();
-    LayoutGames();
-    UseViewSize();
-}
-
-void PetPanel::UseViewSize() {
-    const float s = m_scale;
-    m_size = m_gamesView ? m_gamesSize : m_homeSize;
-    const float right = (float)m_size.cx;
-    m_close = {right - std::round(42 * s), std::round(16 * s),
-               right - std::round(14 * s), std::round(44 * s)};
-}
-
-// Her view: her box and the texts beside it (her name and the days
-// together, a line of what she says, how to pet her), her care's vials and
-// the actions.
-void PetPanel::LayoutHome() {
-    const float s = m_scale;
-    const float width = std::round(kPetPanelWidth * s);
-    const float pad = std::round(kPetPanelPad * s);
-    for (auto& glass : m_glass) {
-        glass = nullptr;
-    }
-    float y = pad;
-    const float box = std::round(kPetPanelPet * s);
-    m_petBox = {pad, y, pad + box, y + box};
-    m_textLeft = m_petBox.right + std::round(18 * s);
-    m_textWidth = std::max(width - std::round(48 * s) - m_textLeft, 40 * s);
-    m_nameLayout = Text(PetName(), m_nameFormat.get(), m_textWidth,
-                        std::round(32 * s), false);
-    m_age = PetTogetherText(m_since, PetToday());
-    m_ageLayout = Text(m_age, m_smallFormat.get(), m_textWidth,
-                       std::round(18 * s), false);
-    m_hintLayout = Text(
-        Tr(L"Move the mouse over her to pet her. Click to tap her (she "
-           L"doesn't like too many).",
-           L"Passe o mouse em cima dela para fazer carinho. Clique para dar "
-           L"tapinhas (ela não gosta de muitos)."),
-        m_smallFormat.get(), m_textWidth, std::round(54 * s), true);
-    m_lineLayout = Text(m_lineText, m_textFormat.get(), m_textWidth,
-                        std::round(46 * s), true);
-    // (Her age beside her name when it fits, else under it.)
-    m_nameWidth = PetTextSize(m_nameLayout.get()).width;
-    m_ageInline = m_nameWidth + std::round(10 * s) +
-                      PetTextSize(m_ageLayout.get()).width <=
-                  m_textWidth;
-    const float head = std::round((m_ageInline ? 32 : 50) * s);
-    const float hint =
-        std::min(PetTextSize(m_hintLayout.get()).height, std::round(54 * s));
-    const float texts = head + std::round(6 * s) + std::round(46 * s) +
-                        std::round(8 * s) + hint;
-    m_nameTop = y + std::max(0.0f, std::round((box - texts) / 2));
-    m_lineTop = m_nameTop + head + std::round(6 * s);
-    m_hintTop = m_lineTop + std::round(46 * s) + std::round(8 * s);
-    y += std::max(box, texts) + std::round(16 * s);
-    // Why: her mood now, then what she did lately (room for all of it, so
-    // the panel keeps its size as rows come).
-    m_whyTop = y;
-    y += std::round((kPetWhyRow * (1 + kPetLogMost) + 9 + 14) * s);
-    // The vials (her care on), each with its value and name under it.
-    m_vials.clear();
-    if (CareShown()) {
-        const float gap = std::round(10 * s);
-        // (Her fun's the last one, with her games on.)
-        const int count = FunShown() ? kPetCares : kPetFun;
-        const float column = (width - pad * 2 - gap * (count - 1)) / count;
-        for (int i = 0; i < count; i++) {
-            const float left = std::round(pad + (column + gap) * i);
-            m_vials.push_back({left, y, std::round(left + column),
-                               y + std::round(kPetVialHeight * s)});
-        }
-        y += std::round((kPetVialHeight + 33 + 16) * s);
-    }
-    // The actions: food and water only with her care on, play with the
-    // games on.
-    std::vector<Act> acts;
-    if (CareShown()) {
-        acts.push_back(Act::Food);
-        acts.push_back(Act::Water);
-    }
-    acts.push_back(Act::Love);
-    if (g_settings.islandPetGames) {
-        acts.push_back(Act::Play);
-    }
-    const float gap = std::round(8 * s);
-    const float count = (float)acts.size();
-    const float each = (width - pad * 2 - gap * (count - 1)) / count;
-    m_acts.clear();
-    for (size_t i = 0; i < acts.size(); i++) {
-        const float left = std::round(pad + (each + gap) * i);
-        m_acts.push_back({acts[i],
-                          {left, y, std::round(left + each),
-                           y + std::round(kPetPanelAct * s)},
-                          -10});
-    }
-    y += std::round(kPetPanelAct * s) + pad;
-    m_homeSize = {(LONG)width, (LONG)std::ceil(y)};
-    m_homeDips = (float)m_homeSize.cy / s;
-}
-
-// The games' view: back, the tabs, the stage and, beside it, the game's name
-// and rules, the Play button and the best five.
-void PetPanel::LayoutGames() {
-    const float s = m_scale;
-    const float width = std::round(kPetPanelGamesWidth * s);
-    const float pad = std::round(kPetPanelPad * s);
-    const PCWSTR back = Tr(L"Back", L"Voltar");
-    const float backText =
-        PetTextSize(Text(back, m_actFormat.get(), 400 * s, 28 * s, false).get())
-            .width;
-    m_back = {std::round(14 * s), std::round(16 * s),
-              std::round(14 * s + 38 * s + std::ceil(backText) + 12 * s),
-              std::round(44 * s)};
-    // The tabs between the back and close buttons: as wide as their names
-    // (and a pill's room each side), no wider than the room there is.
-    const float sides = std::max(m_back.right, std::round(42 * s)) +
-                        std::round(10 * s);
-    const float room = width - sides * 2;
-    const float inset = std::round(3 * s);
-    const float gap = std::round(2 * s);
-    const float headTop = std::round(12 * s);
-    const float headHeight = std::round(36 * s);
-    float names[kPetGames];
-    float sum = 0;
-    for (int i = 0; i < kPetGames; i++) {
-        names[i] = std::ceil(PetTextSize(Text(PetGameName((PetGameId)i),
-                                              m_tabFormat.get(), 400 * s,
-                                              28 * s, false)
-                                             .get())
-                                 .width);
-        sum += names[i];
-    }
-    const float fixed = inset * 2 + gap * (kPetGames - 1);
-    const float pill = std::clamp((room - fixed - sum) / (kPetGames * 2),
-                                  std::round(5 * s), std::round(14 * s));
-    const float wanted = fixed + sum + pill * 2 * kPetGames;
-    const float total = std::min(wanted, room);
-    const float fit = std::min(1.0f, (total - fixed) / (wanted - fixed));
-    const float left = std::round((width - total) / 2);
-    m_tabs = {left, headTop, left + total, headTop + headHeight};
-    float x = left + inset;
-    for (int i = 0; i < kPetGames; i++) {
-        const float each = (names[i] + pill * 2) * fit;
-        m_tabRects[i] = {std::round(x), headTop + inset, std::round(x + each),
-                         headTop + headHeight - inset};
-        x += each + gap;
-    }
-    // The stage, and the column beside it.
-    const float bodyTop = m_tabs.bottom + std::round(14 * s);
-    const float between = std::round(16 * s);
-    m_stage = {pad, bodyTop,
-               width - pad - std::round(kPetPanelSide * s) - between,
-               bodyTop + std::round(kPetPanelStage * s)};
-    m_sideLeft = m_stage.right + between;
-    m_sideWidth = width - pad - m_sideLeft;
-    m_helpTop = bodyTop + std::round(32 * s);
-    const float playText =
-        PetTextSize(Text(Tr(L"Play", L"Jogar"), m_actFormat.get(), 400 * s,
-                         28 * s, false)
-                        .get())
-            .width;
-    const float playTop = m_helpTop + std::round(134 * s);
-    m_play = {m_sideLeft, playTop,
-              m_sideLeft + std::round(std::ceil(playText) + 40 * s),
-              playTop + std::round(34 * s)};
-    m_infoTop = m_play.bottom + std::round(10 * s);
-    m_recordsTop = m_infoTop + std::round(26 * s);
-    m_rowsTop = m_recordsTop + std::round(22 * s);
-    LayoutGameTexts();
-    m_gamesSize = {(LONG)width, (LONG)std::ceil(m_stage.bottom + pad)};
-    m_gamesDips = (float)m_gamesSize.cy / s;
-    // (The tabs' pill goes straight to its tab.)
-    m_indSnap = true;
-}
-
-// The game picked: its name and rules (the rules' room is the same for all,
-// so the column doesn't move), and what shows with no records.
-void PetPanel::LayoutGameTexts() {
-    const float s = m_scale;
-    const PetGameId id = (PetGameId)m_game;
-    m_titleLayout = Text(PetGameName(id), m_titleFormat.get(), m_sideWidth,
-                         std::round(26 * s), false);
-    m_helpLayout = Text(PetGameHelp(id), m_smallFormat.get(), m_sideWidth,
-                        std::round(124 * s), true);
-    m_noneLayout = Text(
-        Tr(L"Your best results show here, kept only on this PC.",
-           L"Seus melhores resultados aparecem aqui, guardados só neste PC."),
-        m_smallFormat.get(), m_sideWidth, std::round(50 * s), true);
-}
-
-// A point of the panel in the coordinates of the view it is going to, which
-// is still sliding in.
-POINT PetPanel::InView(POINT pt) const {
-    const float width =
-        std::round((m_gamesView ? kPetPanelGamesWidth : kPetPanelWidth) *
-                   m_scale);
-    const PetViewPose pose = PetViewAt(m_gamesView, (float)m_view, width);
-    return {pt.x - (LONG)std::lround(pose.x), pt.y};
-}
-
-int PetPanel::HitTest(POINT raw) const {
-    if (PointInRect(raw, m_close)) {
-        return kHitClose;
-    }
-    const POINT pt = InView(raw);
-    if (m_gamesView) {
-        if (PointInRect(pt, m_back)) {
-            return kHitBack;
-        }
-        if (PointInRect(pt, m_play)) {
-            return kHitPlay;
-        }
-        if (PointInRect(pt, m_stage)) {
-            return kHitStage;
-        }
-        if (PointInRect(pt, m_tabs)) {
-            for (int i = 0; i < kPetGames - 1; i++) {
-                if (pt.x <= m_tabRects[i].right + 1) {
-                    return kHitTab + i;
-                }
-            }
-            return kHitTab + kPetGames - 1;
-        }
-        return kHitNone;
-    }
-    const D2D1_POINT_2F center = PetCenter();
-    if (std::hypot(pt.x - center.x, pt.y - center.y) <= PetSize() * 0.6f) {
-        return kHitPet;
-    }
-    for (size_t i = 0; i < m_acts.size(); i++) {
-        if (PointInRect(pt, m_acts[i].rect)) {
-            return kHitAct + (int)i;
-        }
-    }
-    return kHitNone;
-}
-
-void PetPanel::OnOpen() {
-    const double now = NowSeconds();
-    m_gamesView = false;
-    m_view = 0;
-    m_viewVelocity = 0;
-    m_games.Stop();
-    m_hover = m_pressed = kHitNone;
-    m_flies.clear();
-    m_playAt = 0;
-    m_since = Wh_GetIntValue(kPetSinceKey, 0);
-    m_shown = PetCareNow();
-    m_splashAt.fill(-10);
-    m_strokeAt = -10;
-    m_strokeTime = 0;
-    m_blissAt = -10;
-    m_taps.clear();
-    m_forcedLine = PetLineKey::Count;
-    m_swapAt = m_rowsAt = -10;
-    m_livelyUntil = now + kPetPanelLively;
-    m_steppedAt = now;
-    m_pet.random = (uint32_t)(GetTickCount64() ^ (uintptr_t)this) | 1;
-    m_gamePet.random = m_pet.random ^ 0x5BD1E995;
-    m_lineRandom = (m_pet.random ^ 0x2545F491) | 1;
-    // (Her first line is there with her, not faded in.)
-    m_mood = Owner()->m_petMood;
-    m_lineKey = PetLineKey::Count;
-    m_lineText.clear();
-    m_lineSwapAt = -10;
-    m_lineSwapped = true;
-    // (Why she is as she is: there as it opens, nothing coming in.)
-    m_nowText.clear();
-    m_nowAt = m_logAt = -10;
-    m_logSeen = g_petLogChanges;
-    UpdateWhy(now);
-    Layout();
-    StepLine(now);
-    SetTimer(m_hwnd, kPetPanelTimerId, kPetPollMs, nullptr);
-}
-
-void PetPanel::OnClose() {
-    KillTimer(m_hwnd, kPetPanelTimerId);
-    // (An icon still flying: given all the same.)
-    const double now = NowSeconds();
-    const std::vector<Fly> flies = std::move(m_flies);
-    m_flies.clear();
-    for (const Fly& fly : flies) {
-        Land(fly.act, now);
-    }
-    m_playAt = 0;
-    m_games.Stop();
-    PetCareSave();
-}
-
-// Her stepped to `now`: her eyes toward the mouse (islandPetFollow), the
-// island's mood, the petting (love going up slowly, her care on; petted long
-// enough she melts).
-void PetPanel::StepPet(double now) {
-    const double dt = std::clamp(now - m_steppedAt, 0.0, 0.25);
-    m_steppedAt = now;
-    Island* island = Owner();
-    m_mood = island->m_petMood;
-    D2D1_POINT_2F look{};
-    POINT cursor{};
-    if (g_settings.islandPetFollow && GetCursorPos(&cursor) &&
-        ScreenToClient(m_hwnd, &cursor)) {
-        const D2D1_POINT_2F center = PetCenter();
-        look = PetLookAt(cursor.x - m_contentOffset.x - center.x,
-                         cursor.y - m_contentOffset.y - center.y, m_scale);
-    }
-    const int level = AnimationLevel();
-    if (now - m_strokeAt < 0.15 && level < 2) {
-        m_pet.Pet(dt);
-        island->m_petPill.stroke =
-            std::max(island->m_petPill.stroke, m_pet.stroke);
-        if (m_pet.stroke > 1 && CareShown()) {
-            PetCareGive(kPetLove, kPetCarePetting * (float)dt);
-            if (FunShown()) {
-                PetCareGive(kPetFun, kPetFunPetting * (float)dt);
-            }
-        }
-    }
-    m_pet.beat = island->m_petPill.beat;
-    m_pet.Step(now, dt, m_mood, look.x, look.y, g_settings.islandPetDance,
-               g_settings.islandPetPersonality, level);
-    if (m_pet.stroke > 0.9f) {
-        m_strokeTime += dt;
-        if (PetBlissDue(m_strokeTime, now, m_blissAt)) {
-            m_blissAt = now;
-            Feel(now, PetEmotion::Bliss, 0, PetSound::Love, PetLineKey::Bliss);
-        }
-    } else {
-        m_strokeTime = 0;
-    }
-}
-
-// The pool she speaks from now: the answer to a tap, an emotion playing, or
-// her mood.
-PetLineKey PetPanel::LineKeyNow(double now) const {
-    if (m_forcedLine != PetLineKey::Count &&
-        now - m_forcedAt < kPetForcedSeconds) {
-        return m_forcedLine;
-    }
-    for (const PetEmotionLine& line : kPetEmotionLines) {
-        if (m_pet.EmotionOn(now, line.emotion)) {
-            return line.key;
-        }
-    }
-    return PetLineKeyOfMood(m_mood, Owner()->m_petQuiet);
-}
-
-// Her line: another when the pool she speaks from changes, or after
-// kPetLineSeconds; the old one fades out with a little lift and the new one
-// fades in. True while that moves.
-bool PetPanel::StepLine(double now) {
-    const bool still = AnimationLevel() >= 2;
-    const auto show = [&]() {
-        m_lineText = m_linePending;
-        m_lineLayout = Text(m_lineText, m_textFormat.get(), m_textWidth,
-                            std::round(46 * m_scale), true);
-        m_lineSwapped = true;
-    };
-    if (m_lineSwapAt >= 0) {
-        const double since = now - m_lineSwapAt;
-        if (!m_lineSwapped && (since >= kPetLineOut || still)) {
-            show();
-        }
-        if (since >= kPetLineOut + kPetLineIn || still) {
-            m_lineSwapAt = -10;
-        }
-    }
-    if (m_lineSwapAt < 0) {
-        const PetLineKey key = LineKeyNow(now);
-        if (key != m_lineKey || now - m_lineAt >= kPetLineSeconds) {
-            const int count = kPetLinePools[(int)key].count;
-            const int index = PetLinePick(
-                count, key == m_lineKey ? m_lineIndex : -1, m_lineRandom);
-            m_linePending = PetLineText(key, index);
-            m_lineKey = key;
-            m_lineIndex = index;
-            m_lineAt = now;
-            if (m_lineText.empty() || still) {
-                show();
-            } else {
-                m_lineSwapped = false;
-                m_lineSwapAt = now;
-            }
-        }
-    }
-    return m_lineSwapAt >= 0;
-}
-
-// She feels something (from a tap or being petted): the emotion on her and
-// on the pill's pet, quieter there (shorter), its sound, and what she says.
-void PetPanel::Feel(double now,
-                    PetEmotion emotion,
-                    double life,
-                    PetSound sound,
-                    PetLineKey line) {
-    m_pet.Emote(now, emotion, life);
-    Island* island = Owner();
-    island->m_petPill.Emote(now, emotion, life * 0.7);
-    island->PetStirred();
-    PetPlaySound(sound);
-    m_forcedLine = line;
-    m_forcedAt = now;
-}
-
-// A click on her: a tap startles her, three quick ones anger her; angry or
-// frustrated, she stays so (a little shake, the feeling lasting on), and
-// four quick ones while angry frustrate her (see PetTapNext).
-void PetPanel::Tap(double now) {
-    switch (PetTapNext(m_taps, now, m_pet.EmotionOn(now, PetEmotion::Angry),
-                       m_pet.EmotionOn(now, PetEmotion::Frustrated))) {
-        case PetTap::Hold: {
-            m_pet.Prolong(now, 1.2);
-            Island* island = Owner();
-            island->m_petPill.Prolong(now, 0.8);
-            island->StartAnimating();
-            break;
-        }
-        case PetTap::Anger:
-            Feel(now, PetEmotion::Angry, 0, PetSound::Angry,
-                 PetLineKey::Angry);
-            break;
-        case PetTap::Frustrate:
-            Feel(now, PetEmotion::Frustrated, 0, PetSound::Frustrated,
-                 PetLineKey::Frustrated);
-            break;
-        default:
-            Feel(now, PetEmotion::Startled, 0.55, PetSound::Tap,
-                 PetLineKey::Startled);
-            if (FunShown()) {
-                PetCareGive(kPetFun, kPetFunTap);
-            }
-            break;
-    }
-}
-
-// Each kPetPollMs while open: her stepped (a blink due, an act, the mouse
-// moved, another mood), her line looked at, and a frame only if she moves;
-// asleep, a frame now and then, which starts her paced frames when they
-// aren't going (see AnimateContents); the memory game's clock.
-bool PetPanel::OnTimer(UINT_PTR id) {
-    if (id != kPetPanelTimerId || !IsOpen()) {
-        return false;
-    }
-    SetTimer(m_hwnd, kPetPanelTimerId, kPetPollMs, nullptr);
-    if (m_gamesView) {
-        return m_games.NeedsClock();
-    }
-    const double now = NowSeconds();
-    StepPet(now);
-    const bool speaking = StepLine(now);
-    const bool why = UpdateWhy(now);
-    const bool asleep = m_mood == PetMood::Sleep && AnimationLevel() == 0 &&
-                        now - m_sleepPicture >= kPetSleepMs / 1000.0;
-    if (asleep) {
-        m_sleepPicture = now;
-    }
-    return m_pet.Moving(now) || asleep || speaking || why;
-}
-
-// Her mood's reason and the log looked at: true if either changed. A new
-// mood fades in over the old (only its number changing, it is just
-// replaced); a new row slides in.
-bool PetPanel::UpdateWhy(double now) {
-    const bool still = AnimationLevel() >= 2;
-    bool changed = false;
-    const std::wstring text = Owner()->PetMoodReason();
-    if (text != m_nowText) {
-        const auto head = [](const std::wstring& reason) {
-            return reason.substr(0, reason.find(L" · "));
-        };
-        if (!m_nowText.empty() && head(text) != head(m_nowText) && !still) {
-            m_nowBefore = m_nowText;
-            m_nowAt = now;
-        }
-        m_nowText = text;
-        changed = true;
-    }
-    if (m_logSeen != g_petLogChanges) {
-        m_logSeen = g_petLogChanges;
-        m_logAt = still ? -10 : now;
-        changed = true;
-    }
-    return changed;
-}
-
-// True while something moves: the views sliding, the tabs' pill, a game, her
-// (or a mood that never stops, at the slower pace), her line, a vial easing
-// or sloshing, the vials' light for a moment after the mouse moved, a
-// button's pop, an icon flying.
-bool PetPanel::AnimateContents(double dt) {
-    const double now = NowSeconds();
-    const int level = AnimationLevel();
-    bool moving = SpringTowards(m_view, m_viewVelocity, m_gamesView ? 1 : 0,
-                                kPetViewSeconds, dt, 0.8);
-    bool paced = false;
-    if (m_gamesView) {
-        moving = m_games.Step(now, dt) || moving;
-        TakeGameNews(now);
-        moving = m_games.Animating(now) || m_gamePet.Moving(now) || moving;
-    }
-    if (m_gamesView || m_view > 0.001) {
-        moving = StepIndicator(dt) || moving;
-        if (level < 2) {
-            moving = moving || now - m_swapAt < kPetStageSeconds ||
-                     now - m_rowsAt < kPetRowSeconds + kPetRowGap * kPetGameTop;
-        }
-    }
-    if (!m_gamesView || m_view < 0.999) {
-        StepPet(now);
-        const bool speaking = StepLine(now);
-        moving = m_pet.Moving(now) || speaking || moving;
-        // (Asleep too: her "z" drifts and she breathes; a picture every
-        // quarter of a second there looked like 3 frames a second, #7559.
-        // On the pill she rests still in Do not disturb, see PetTick.)
-        paced = PetMoodMoves(m_mood, g_settings.islandPetDance, level) ||
-                (m_mood == PetMood::Sleep && level == 0);
-        moving = moving || now - m_nowAt < kPetWhyFade ||
-                 now - m_logAt < kPetWhySlide;
-        if (CareShown()) {
-            const PetCareValues values = PetCareNow();
-            const float rate =
-                level >= 2 ? 1.0f : 1 - (float)std::exp(-dt * 3.5);
-            for (int i = 0; i < kPetCares; i++) {
-                m_shown[i] += (values[i] - m_shown[i]) * rate;
-                if (std::fabs(values[i] - m_shown[i]) > 0.05f) {
-                    moving = true;
-                } else {
-                    m_shown[i] = values[i];
-                }
-                moving = moving || now - m_splashAt[i] < 0.6;
-            }
-            paced = paced || (level == 0 && now < m_livelyUntil);
-        }
-        for (const ActButton& button : m_acts) {
-            moving = moving || now - button.popAt < kPetGlowSeconds;
-        }
-        for (size_t i = 0; i < m_flies.size();) {
-            if (now - m_flies[i].at >= kPetFlySeconds) {
-                const Act act = m_flies[i].act;
-                m_flies.erase(m_flies.begin() + i);
-                Land(act, now);
-            } else {
-                moving = true;
-                i++;
-            }
-        }
-        if (m_playAt > 0) {
-            if (now >= m_playAt) {
-                m_playAt = 0;
-                ShowGames(true);
-            }
-            moving = true;
-        }
-    }
-    // (Everything in her panel at a paced rate, not the monitor's: 30
-    // frames a second, 60 while a game is played, each a hair early passing:
-    // exactly a 60th dropped every frame of a 60 Hz screen that came a
-    // little early, and games ran at 30, #7559.)
-    m_idleFrameSeconds = m_gamesView && m_games.Playing() ? kWindowFrameSeconds
-                                                          : kIdleFrameSeconds;
-    m_idleMotion = moving || paced;
-    return moving || paced;
-}
-
-bool PetPanel::OnMouseMove(POINT raw) {
-    const double now = NowSeconds();
-    bool redraw = !m_gamesView && CareShown() && now >= m_livelyUntil;
-    m_livelyUntil = now + kPetPanelLively;
-    const int hover = HitTest(raw);
-    redraw = redraw || hover != m_hover;
-    m_hover = hover;
-    if (hover == kHitPet) {
-        redraw = redraw || now - m_strokeAt >= 0.15;
-        m_strokeAt = now;
-    }
-    if (m_gamesView) {
-        const POINT pt = InView(raw);
-        m_games.PointerMove((float)(pt.x - m_stage.left),
-                            (float)(pt.y - m_stage.top));
-    }
-    return redraw;
-}
-
-bool PetPanel::OnMouseLeave() {
-    if (m_hover == kHitNone) {
-        return false;
-    }
-    m_hover = kHitNone;
-    return true;
-}
-
-// A press on the stage is the game's at once; the rest acts on release
-// over the same thing.
-bool PetPanel::OnMouseDown(POINT raw) {
-    m_pressed = HitTest(raw);
-    if (m_pressed == kHitStage) {
-        const POINT pt = InView(raw);
-        const double now = NowSeconds();
-        if (!m_games.Playing()) {
-            TellBeat();
-        }
-        m_games.PointerDown((float)(pt.x - m_stage.left),
-                            (float)(pt.y - m_stage.top), now);
-        AfterGameInput(now);
-        return true;
-    }
-    return false;
-}
-
-bool PetPanel::OnMouseUp(POINT pt) {
-    const int hit = HitTest(pt);
-    const int pressed = m_pressed;
-    m_pressed = kHitNone;
-    if (hit == kHitNone || hit != pressed || hit == kHitStage) {
-        return false;
-    }
-    Press(hit);
-    return true;
-}
-
-// The games' view: Escape goes back to her, the arrows, Space and Enter are
-// the game's. (Escape closes the panel otherwise.)
-bool PetPanel::OnKey(WPARAM key) {
-    if (!m_gamesView) {
-        return false;
-    }
-    if (key == VK_ESCAPE) {
-        ShowGames(false);
-        return true;
-    }
-    const double now = NowSeconds();
-    if (!m_games.Playing()) {
-        TellBeat();
-    }
-    if (m_games.Key((UINT)key, now)) {
-        AfterGameInput(now);
-        return true;
-    }
-    return false;
-}
-
-void PetPanel::Press(int hit) {
-    if (hit == kHitClose) {
-        Close();
-        return;
-    }
-    if (hit == kHitBack) {
-        ShowGames(false);
-        return;
-    }
-    if (hit == kHitPlay) {
-        StartRound(NowSeconds());
-        return;
-    }
-    if (hit == kHitPet) {
-        Tap(NowSeconds());
-        StartPanelAnimation(m_owner);
-        return;
-    }
-    if (hit >= kHitTab) {
-        SelectGame(hit - kHitTab);
-        return;
-    }
-    if (hit < kHitAct || hit - kHitAct >= (int)m_acts.size()) {
-        return;
-    }
-    // The button pops; its icon flies to her (it lands, see Land), or Play
-    // wiggles and then shows the games.
-    ActButton& button = m_acts[hit - kHitAct];
-    const double now = NowSeconds();
-    const bool still = AnimationLevel() >= 2;
-    button.popAt = still ? -10 : now;
-    if (button.act == Act::Play) {
-        m_playAt = now + (still ? 0 : 0.38);
-    } else if (still) {
-        Land(button.act, now);
-    } else {
-        m_flies.push_back({button.act, IconCenter(button), now});
-    }
-    StartPanelAnimation(m_owner);
-}
-
-// An action's icon reached her: she reacts (the pill's pet too) with its
-// sound, and with her care on its vial fills (drops pour in, the surface
-// sloshes, a glow), and energy a little.
-void PetPanel::Land(Act act, double now) {
-    const PetEvent event = act == Act::Food    ? PetEvent::Eat
-                           : act == Act::Water ? PetEvent::Drink
-                                               : PetEvent::Love;
-    m_pet.Trigger(now, event);
-    Island* island = Owner();
-    island->m_petPill.Trigger(now, event);
-    island->PetStirred();
-    PetPlaySound(act == Act::Food    ? PetSound::Eat
-                 : act == Act::Water ? PetSound::Drink
-                                     : PetSound::Love);
-    if (!CareShown()) {
-        return;
-    }
-    const int kind = act == Act::Food    ? kPetFood
-                     : act == Act::Water ? kPetWater
-                                         : kPetLove;
-    PetCareGive(kind, kPetCareGift);
-    PetCareGive(kPetEnergy, kPetCareGiftEnergy);
-    if (AnimationLevel() < 2) {
-        m_splashAt[kind] = now;
-        m_splashAt[kPetEnergy] = now + 0.15;
-    }
-    PetCareSave();
-}
-
-// Her or the games: the panel stretches to the other view's size while the
-// views slide (see Draw); the records are read each time the games show
-// (another island's panel may have saved one).
-void PetPanel::ShowGames(bool games) {
-    if (games == m_gamesView) {
-        return;
-    }
-    const double now = NowSeconds();
-    m_gamesView = games;
-    m_hover = m_pressed = kHitNone;
-    if (games) {
-        PetGameRecords records;
-        PetGames::DecodeRecords(GetStringValueIn(kPetRecordsKey, 4096),
-                                &records);
-        m_games.SetRecords(records);
-    }
-    if (!games) {
-        m_games.Stop();
-    }
-    Layout();
-    if (games) {
-        m_games.Select((PetGameId)m_game, StageSize(), m_scale, PetColor(),
-                       now);
-        m_swapAt = m_rowsAt = now;
-    }
-    StartPanelAnimation(m_owner);
-}
-
-void PetPanel::SelectGame(int game) {
-    game = std::clamp(game, 0, kPetGames - 1);
-    if (game == m_game) {
-        return;
-    }
-    const double now = NowSeconds();
-    m_game = game;
-    LayoutGameTexts();
-    m_games.Select((PetGameId)m_game, StageSize(), m_scale, PetColor(), now);
-    m_swapAt = m_rowsAt = now;
-    StartPanelAnimation(m_owner);
-}
-
-// The Play button: a new round of the game picked.
-void PetPanel::StartRound(double now) {
-    TellBeat();
-    m_games.Start(now);
-    AfterGameInput(now);
-}
-
-// The rhythm game's beat, before a round starts: the music's, as her dance
-// hears it, or a steady one.
-void PetPanel::TellBeat() {
-    const Island* island = Owner();
-    const PetBeat& beat = island->m_petPill.beat;
-    if (island->m_mediaShown.playing && beat.period != kPetSteadyBeat) {
-        m_games.SetBeat(beat.origin, beat.period);
-    } else {
-        m_games.SetBeat(0, 0);
-    }
-}
-
-void PetPanel::AfterGameInput(double now) {
-    m_games.Step(now, 0);
-    TakeGameNews(now);
-    StartPanelAnimation(m_owner);
-}
-
-// What happened in the game: she eats, drinks, loves, cheers, is hurt or
-// sad (fed with her care on), each with its sound; a round over, its records
-// kept and sliding in.
-void PetPanel::TakeGameNews(double now) {
-    for (PetGameEvent event : m_games.TakeEvents()) {
-        switch (event) {
-            case PetGameEvent::Ate:
-                m_gamePet.Trigger(now, PetEvent::Eat);
-                PetPlaySound(PetSound::GameCatch);
-                if (CareShown()) {
-                    PetCareGive(kPetFood, kPetCareBite);
-                }
-                break;
-            case PetGameEvent::Drank:
-                m_gamePet.Trigger(now, PetEvent::Drink);
-                PetPlaySound(PetSound::GameCatch);
-                if (CareShown()) {
-                    PetCareGive(kPetWater, kPetCareBite);
-                }
-                break;
-            case PetGameEvent::Love:
-                m_gamePet.Trigger(now, PetEvent::Love);
-                PetPlaySound(PetSound::GameCatch);
-                if (CareShown()) {
-                    PetCareGive(kPetLove, kPetCareBite);
-                }
-                break;
-            case PetGameEvent::Hurt:
-                m_gamePet.Emote(now, PetEmotion::Frustrated, 1);
-                PetPlaySound(PetSound::GameMiss);
-                break;
-            case PetGameEvent::Sad:
-                m_gamePet.Emote(now, PetEmotion::Sad, 1);
-                break;
-            default:
-                m_gamePet.Trigger(now, PetEvent::Happy);
-                PetPlaySound(PetSound::GameCatch);
-                break;
-        }
-    }
-    PetGameId id = PetGameId::Fruit;
-    PetGameRecord record;
-    if (m_games.TakeFinished(&id, &record)) {
-        // (Into the records as stored, not this panel's copy: another
-        // island's panel may have saved one since.)
-        PetGameRecords records;
-        PetGames::DecodeRecords(GetStringValueIn(kPetRecordsKey, 4096),
-                                &records);
-        m_games.m_newRecord = PetGameAddRecord(records[(int)id], record,
-                                               PetGameLowerIsBetter(id));
-        m_games.SetRecords(records);
-        Wh_SetStringValue(kPetRecordsKey,
-                          PetGames::EncodeRecords(records).c_str());
-        // (A record: its own sound; a good round, some points, the memory
-        // game finished or reflexes faster than all missed: proud of you;
-        // else missed.)
-        const bool good = id == PetGameId::Reflex
-                              ? record.value < kPetReflexMissedMs
-                              : id == PetGameId::Memory || record.value > 0;
-        if (m_games.m_newRecord) {
-            m_gamePet.Emote(now, PetEmotion::Proud, 0);
-            PetPlaySound(PetSound::GameRecord);
-        } else if (good) {
-            m_gamePet.Emote(now, PetEmotion::Proud, 0);
-            PetPlaySound(PetSound::Proud);
-        } else {
-            PetPlaySound(PetSound::GameMiss);
-        }
-        m_rowsAt = now;
-        if (CareShown()) {
-            PetCareGive(kPetLove, kPetCarePlayed);
-            if (FunShown()) {
-                PetCareGive(kPetFun,
-                            PetFunForRound(
-                                m_games.m_overAt - m_games.m_startedAt,
-                                m_games.m_newRecord || good));
-            }
-            PetCareSave();
-        }
-    }
-}
-
-// The tabs' pill straight under the game picked.
-void PetPanel::SnapIndicator() {
-    const D2D1_RECT_F& tab = m_tabRects[std::clamp(m_game, 0, kPetGames - 1)];
-    m_indX = tab.left;
-    m_indW = tab.right - tab.left;
-    m_indXVelocity = m_indWVelocity = 0;
-    m_indSnap = false;
-}
-
-// The tabs' pill gliding (with a little bounce) to the game picked.
-bool PetPanel::StepIndicator(double dt) {
-    if (m_indSnap) {
-        SnapIndicator();
-        return false;
-    }
-    const D2D1_RECT_F& tab = m_tabRects[std::clamp(m_game, 0, kPetGames - 1)];
-    const bool slid = SpringTowards(m_indX, m_indXVelocity, tab.left, 0.38, dt,
-                                    0.7);
-    const bool grew = SpringTowards(m_indW, m_indWVelocity,
-                                    tab.right - tab.left, 0.38, dt, 0.7);
-    return slid || grew;
-}
-
-// The game's pet: hers, stepped as the game draws it (calm, no dance).
-void PetPanel::DrawGamePet(void* host,
-                           ID2D1RenderTarget* target,
-                           D2D1_POINT_2F center,
-                           float h,
-                           float lookX,
-                           float lookY,
-                           PetGamePose pose) {
-    auto* panel = (PetPanel*)host;
-    const double now = NowSeconds();
-    const double dt = std::clamp(now - panel->m_gameSteppedAt, 0.0, 0.05);
-    panel->m_gameSteppedAt = now;
-    const PetMood mood =
-        pose == PetGamePose::Focus ? PetMood::Focus : PetMood::Idle;
-    const int level = AnimationLevel();
-    panel->m_gamePet.Step(now, dt, mood, lookX, lookY, false, 0, level);
-    const PetStyle style{PetColor(), g_settings.islandPetMoodColor, true,
-                         level};
-    DrawPetFaisca(target, center, h, panel->m_gamePet, now, mood, style);
-}
-
-// The actions' icons, as the preview draws them (a fruit, a drop, a heart;
-// the gamepad is drawn as it goes): shapes in a 24 x 24 box.
-void PetPanel::MakeIcons(ID2D1RenderTarget* target) {
-    winrt::com_ptr<ID2D1Factory> factory;
-    target->GetFactory(factory.put());
-    if (!factory || factory.get() == m_iconFactory.get()) {
-        return;
-    }
-    m_iconFactory = factory;
-    for (auto& glass : m_glass) {
-        glass = nullptr;
-    }
-    m_fruit = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({12, 7}, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddBezier({{11, 5}, {9, 4}, {7, 4.5f}});
-        sink->AddBezier({{4, 5.3f}, {3, 8.6f}, {4.2f, 12}});
-        sink->AddBezier({{5.5f, 15.8f}, {7.8f, 19}, {9.8f, 19}});
-        sink->AddBezier({{10.8f, 19}, {11.2f, 18.4f}, {12, 18.4f}});
-        sink->AddBezier({{12.8f, 18.4f}, {13.2f, 19}, {14.2f, 19}});
-        sink->AddBezier({{16.2f, 19}, {18.5f, 15.8f}, {19.8f, 12}});
-        sink->AddBezier({{21, 8.6f}, {20, 5.3f}, {17, 4.5f}});
-        sink->AddBezier({{15, 4}, {13, 5}, {12, 7}});
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    m_stem = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({12, 7}, D2D1_FIGURE_BEGIN_HOLLOW);
-        sink->AddBezier({{12.2f, 5}, {13.4f, 3.4f}, {15.4f, 2.8f}});
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-    });
-    m_drop = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({12, 3}, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddBezier({{15.5f, 7.4f}, {18, 10.6f}, {18, 13.8f}});
-        sink->AddArc({{6, 13.8f},
-                      {6, 6},
-                      0,
-                      D2D1_SWEEP_DIRECTION_CLOCKWISE,
-                      D2D1_ARC_SIZE_SMALL});
-        sink->AddBezier({{6, 10.6f}, {8.5f, 7.4f}, {12, 3}});
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    m_dropShine = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({9.2f, 14.2f}, D2D1_FIGURE_BEGIN_HOLLOW);
-        sink->AddArc({{11.8f, 16.8f},
-                      {2.8f, 2.8f},
-                      0,
-                      D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
-                      D2D1_ARC_SIZE_SMALL});
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-    });
-    m_heart = PetPath(target, [](ID2D1GeometrySink* sink) {
-        sink->BeginFigure({12, 20}, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddBezier({{12, 20}, {4.5f, 15.6f}, {4.5f, 10}});
-        sink->AddArc({{12, 7.4f},
-                      {4.3f, 4.3f},
-                      0,
-                      D2D1_SWEEP_DIRECTION_CLOCKWISE,
-                      D2D1_ARC_SIZE_SMALL});
-        sink->AddArc({{19.5f, 10},
-                      {4.3f, 4.3f},
-                      0,
-                      D2D1_SWEEP_DIRECTION_CLOCKWISE,
-                      D2D1_ARC_SIZE_SMALL});
-        sink->AddBezier({{19.5f, 15.6f}, {12, 20}, {12, 20}});
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    });
-    m_roundCaps = nullptr;
-    factory->CreateStrokeStyle(
-        D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
-                                    D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND),
-        nullptr, 0, m_roundCaps.put());
-}
-
-// What is made on `target` and kept: the vials' liquid (lighter at its
-// surface, deeper below) and glow brushes, and the layers (the vials'
-// glass, a view fading, the stage coming up). Made again only for another
-// target.
-void PetPanel::MakeTargetResources(ID2D1RenderTarget* target) {
-    if (m_vialTarget.get() == target && m_vialLayer) {
-        return;
-    }
-    m_vialTarget.copy_from(target);
-    m_vialLayer = nullptr;
-    m_viewLayer = nullptr;
-    m_gameLayer = nullptr;
-    target->CreateLayer(nullptr, m_vialLayer.put());
-    target->CreateLayer(nullptr, m_viewLayer.put());
-    target->CreateLayer(nullptr, m_gameLayer.put());
-    for (int i = 0; i < kPetCares; i++) {
-        const D2D1_COLOR_F color = D2D1::ColorF(kPetVialColors[i]);
-        D2D1_COLOR_F light = PetMix(color, {1, 1, 1, 1}, 0.35f);
-        light.a = 0.95f;
-        D2D1_COLOR_F deep = PetMix(color, {0, 0, 0, 1}, 0.25f);
-        deep.a = 0.9f;
-        const D2D1_GRADIENT_STOP liquid[] = {{0, light}, {1, deep}};
-        m_liquid[i] = LinearGradient(target, liquid, 2, {0, 0}, {0, 1});
-        // The glow: strongest in the middle, fading to nothing at its edge
-        // (its opacity says how strong, each frame).
-        D2D1_COLOR_F middle = color;
-        D2D1_COLOR_F clear = color;
-        clear.a = 0;
-        middle.a = 0.3f;
-        const D2D1_GRADIENT_STOP glow[] = {{0, color}, {0.6f, middle},
-                                           {1, clear}};
-        m_glow[i] = PetGlowBrush(target, glow, 3, 1, {0, 0});
-    }
-}
-
-// An action's icon in the middle of `center`, `size` across, turned by
-// `turn` degrees.
-void PetPanel::DrawIcon(ID2D1RenderTarget* target,
-                        ID2D1SolidColorBrush* brush,
-                        Act act,
-                        D2D1_POINT_2F center,
-                        float size,
-                        float turn,
-                        float opacity) {
-    D2D1_MATRIX_3X2_F was;
-    target->GetTransform(&was);
-    const float k = size / 24;
-    target->SetTransform(D2D1::Matrix3x2F::Translation(-12, -12) *
-                         D2D1::Matrix3x2F::Scale(k, k) *
-                         D2D1::Matrix3x2F::Rotation(turn) *
-                         D2D1::Matrix3x2F::Translation(center.x, center.y) *
-                         *D2D1::Matrix3x2F::ReinterpretBaseType(&was));
-    auto fill = [&](ID2D1Geometry* shape, UINT32 rgb) {
-        if (shape) {
-            brush->SetColor(D2D1::ColorF(rgb, opacity));
-            target->FillGeometry(shape, brush);
-        }
-    };
-    auto line = [&](ID2D1Geometry* shape, UINT32 rgb, float width) {
-        if (shape) {
-            brush->SetColor(D2D1::ColorF(rgb, opacity));
-            target->DrawGeometry(shape, brush, width, m_roundCaps.get());
-        }
-    };
-    switch (act) {
-        case Act::Food:
-            fill(m_fruit.get(), 0xFF8A5C);
-            line(m_stem.get(), 0x7BD88F, 1.6f);
-            break;
-        case Act::Water:
-            fill(m_drop.get(), 0x59B8FF);
-            line(m_dropShine.get(), 0xDFF1FF, 1.4f);
-            break;
-        case Act::Love:
-            fill(m_heart.get(), 0xFF6F9C);
-            break;
-        default:
-            brush->SetColor(D2D1::ColorF(0xB48CFF, opacity));
-            target->FillRoundedRectangle({{3, 7, 21, 18}, 5.5f, 5.5f}, brush);
-            brush->SetColor(D2D1::ColorF(0x1B1030, opacity));
-            target->DrawLine({8, 10.5f}, {8, 14.5f}, brush, 1.6f,
-                             m_roundCaps.get());
-            target->DrawLine({6, 12.5f}, {10, 12.5f}, brush, 1.6f,
-                             m_roundCaps.get());
-            target->FillEllipse({{15.5f, 11.6f}, 1.1f, 1.1f}, brush);
-            target->FillEllipse({{17.6f, 13.6f}, 1.1f, 1.1f}, brush);
-            break;
-    }
-    target->SetTransform(was);
-}
-
-// A vial in `box` (its column): an upright capsule of glass like the pill in
-// the middle of a 64 x 104 canvas, filled with light up to its level. The
-// surface waves (more as it's filled), drops pour in after a refill, bubbles
-// rise, it flickers under kPetCareLow, and a round glow behind it lights up
-// the level (it fades out before the canvas' edge, see PetVialGlow). (The
-// motion with the full animations only.)
-void PetPanel::DrawVial(ID2D1RenderTarget* target,
-                        ID2D1SolidColorBrush* brush,
-                        int kind,
-                        const D2D1_RECT_F& box,
-                        double now) {
-    const float s = m_scale;
-    const bool lively = AnimationLevel() == 0;
-    const float value = std::clamp(m_shown[kind], 0.0f, kPetCareFull);
-    const double since = now - m_splashAt[kind];
-    const float splash = since > 0 ? (float)std::exp(-since * 2.6) : 0;
-    const float canvasW = std::round(kPetVialWidth * s);
-    const float canvasH = std::round(kPetVialHeight * s);
-    const float canvasX = std::round((box.left + box.right - canvasW) / 2);
-    const float canvasY = box.top;
-    const float w = std::round(28 * s);
-    const float h = std::round(76 * s);
-    const float x = std::round(canvasX + (canvasW - w) / 2);
-    const float y = std::round(canvasY + (canvasH - h) / 2 - 4 * s);
-    const D2D1_COLOR_F color = D2D1::ColorF(kPetVialColors[kind]);
-    const float flick =
-        value < kPetCareLow && lively
-            ? 0.55f + 0.45f * std::fabs(std::sin((float)now * 6 + kind))
-            : 1;
-    const float inset = std::max(1.0f, std::round(2 * s));
-    const D2D1_RECT_F inner{x + inset, y + inset, x + w - inset,
-                            y + h - inset};
-    const float radius = (inner.right - inner.left) / 2;
-    const float level =
-        inner.top + (inner.bottom - inner.top) * (1 - value / kPetCareFull);
-    // The glow first, behind the glass.
-    if (ID2D1RadialGradientBrush* glow = m_glow[kind].get()) {
-        const PetGlowShape shape = PetVialGlow(
-            canvasW, canvasH, y - canvasY, h, level - canvasY, s);
-        if (shape.radius > 1) {
-            const D2D1_POINT_2F at{canvasX + canvasW / 2, canvasY + shape.y};
-            glow->SetCenter(at);
-            glow->SetRadiusX(shape.radius);
-            glow->SetRadiusY(shape.radius);
-            glow->SetOpacity(std::min(1.0f, 0.26f * flick + 0.45f * splash));
-            target->FillEllipse({at, shape.radius, shape.radius}, glow);
-        }
-    }
-    brush->SetColor(Fg(0.06f));
-    target->FillRoundedRectangle({{x, y, x + w, y + h}, w / 2, w / 2}, brush);
-    brush->SetColor(Fg(0.16f));
-    target->DrawRoundedRectangle(
-        {{x + 0.5f, y + 0.5f, x + w - 0.5f, y + h - 0.5f},
-         w / 2 - 0.5f,
-         w / 2 - 0.5f},
-        brush, 1);
-    if (!m_glass[kind] && m_iconFactory) {
-        m_iconFactory->CreateRoundedRectangleGeometry({inner, radius, radius},
-                                                      m_glass[kind].put());
-    }
-    if (m_glass[kind] && m_vialLayer && m_liquid[kind]) {
-        target->PushLayer(
-            D2D1::LayerParameters(D2D1::InfiniteRect(), m_glass[kind].get()),
-            m_vialLayer.get());
-        const float phase = lively ? (float)now * (3 + splash * 6) : 0;
-        const float wave = (1.6f + splash * 4.5f) * s;
-        const int steps = std::max(4, (int)(w / (2 * s)));
-        auto surface = PetPath(target, [&](ID2D1GeometrySink* sink) {
-            sink->BeginFigure({x, y + h}, D2D1_FIGURE_BEGIN_FILLED);
-            for (int i = 0; i <= steps; i++) {
-                const float along = w * i / steps;
-                const float rise =
-                    std::sin(along / s * 0.35f + phase + kind) * wave;
-                sink->AddLine({x + along, level + rise});
-            }
-            sink->AddLine({x + w, y + h});
-            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        });
-        ID2D1LinearGradientBrush* liquid = m_liquid[kind].get();
-        liquid->SetStartPoint({0, level});
-        liquid->SetEndPoint({0, y + h});
-        liquid->SetOpacity(flick);
-        if (surface) {
-            target->FillGeometry(surface.get(), liquid);
-        }
-        if (lively) {
-            D2D1_COLOR_F drop = PetMix(color, {1, 1, 1, 1}, 0.4f);
-            drop.a = 0.95f;
-            brush->SetColor(drop);
-            for (int d = 0; d < 4 && since > -0.05 && since < 0.55; d++) {
-                const float k =
-                    std::clamp((float)(since - d * 0.07) / 0.35f, 0.0f, 1.0f);
-                if (k <= 0 || k >= 1) {
-                    continue;
-                }
-                const float top = y + 2 * s;
-                target->FillEllipse({{x + w / 2 + (d - 1.5f) * 3.5f * s,
-                                      top + (level - top) * k * k},
-                                     2 * s,
-                                     3 * s},
-                                    brush);
-            }
-            brush->SetColor(D2D1::ColorF(1, 1, 1, 0.35f));
-            const float bottom = y + h - 4 * s;
-            for (int b = 0; b < 3; b++) {
-                const float p = (float)std::fmod(
-                    now * 0.35 + b * 0.33 + kind * 0.17, 1.0);
-                const float at = bottom - p * (bottom - level);
-                if (at > level + 3 * s) {
-                    target->FillEllipse(
-                        {{x + (7 + b * 6) * s, at}, 1.3f * s, 1.3f * s}, brush);
-                }
-            }
-        }
-        target->PopLayer();
-    }
-    brush->SetColor(D2D1::ColorF(1, 1, 1, 0.08f));
-    target->FillRoundedRectangle(
-        {{x + 4 * s, y + 6 * s, x + 8 * s, y + h - 8 * s}, 2 * s, 2 * s},
-        brush);
-}
-
-// Her view: her, her name and line, the vials, the actions.
-void PetPanel::DrawMain(ID2D1RenderTarget* target,
-                        ID2D1SolidColorBrush* brush,
-                        double now) {
-    const float s = m_scale;
-    Island* island = Owner();
-    // Her, big (her glow and hops have room here).
-    PetStyle style = island->PetStyleNow(1);
-    style.leak = true;
-    DrawPetFaisca(target, PetCenter(), PetSize(), m_pet, now, m_mood, style);
-    // Her name, the days together (beside it, or under it), how she is.
-    constexpr auto kClip = D2D1_DRAW_TEXT_OPTIONS_CLIP;
-    if (m_nameLayout) {
-        brush->SetColor(Fg(0.95f));
-        target->DrawTextLayout({m_textLeft, m_nameTop}, m_nameLayout.get(),
-                               brush, kClip);
-    }
-    if (m_ageLayout) {
-        brush->SetColor(Fg(0.5f));
-        const D2D1_POINT_2F at =
-            m_ageInline
-                ? D2D1_POINT_2F{m_textLeft + m_nameWidth + std::round(10 * s),
-                                m_nameTop + std::round(8 * s)}
-                : D2D1_POINT_2F{m_textLeft, m_nameTop + std::round(32 * s)};
-        target->DrawTextLayout(at, m_ageLayout.get(), brush, kClip);
-    }
-    // What she says: the old line fading out and sinking a little, the new
-    // one coming up as it fades in.
-    const double swapping = m_lineSwapAt >= 0 ? now - m_lineSwapAt : 1e9;
-    float shown = 1;
-    if (swapping < kPetLineOut) {
-        shown = 1 - (float)(swapping / kPetLineOut);
-    } else if (swapping < kPetLineOut + kPetLineIn) {
-        shown = (float)((swapping - kPetLineOut) / kPetLineIn);
-    }
-    if (m_lineLayout && shown > 0.01f) {
-        D2D1_COLOR_F ink = Fg(0.9f);
-        ink.a *= shown;
-        brush->SetColor(ink);
-        target->DrawTextLayout({m_textLeft, m_lineTop + (1 - shown) * 4 * s},
-                               m_lineLayout.get(), brush, kClip);
-    }
-    if (m_hintLayout) {
-        brush->SetColor(Fg(0.45f));
-        target->DrawTextLayout({m_textLeft, m_hintTop}, m_hintLayout.get(),
-                               brush, kClip);
-    }
-    DrawWhy(target, brush, now);
-    // The vials, with their value and name.
-    const PCWSTR names[kPetCares] = {
-        Tr(L"Energy", L"Energia"), Tr(L"Food", L"Comida"),
-        Tr(L"Water", L"Água"),     Tr(L"Love", L"Carinho"),
-        Tr(L"Fun", L"Diversão")};
-    for (size_t i = 0; i < m_vials.size() && i < kPetCares; i++) {
-        const D2D1_RECT_F& box = m_vials[i];
-        DrawVial(target, brush, (int)i, box, now);
-        WCHAR value[16];
-        swprintf_s(value, L"%d%%", (int)std::lround(m_shown[i]));
-        const float under = box.bottom + std::round(2 * s);
-        brush->SetColor(Fg(0.9f));
-        target->DrawText(value, (UINT32)wcslen(value), m_valueFormat.get(),
-                         {box.left, under, box.right,
-                          under + std::round(16 * s)},
-                         brush);
-        brush->SetColor(Fg(0.5f));
-        target->DrawText(names[i], (UINT32)wcslen(names[i]),
-                         m_labelFormat.get(),
-                         {box.left, under + std::round(16 * s), box.right,
-                          under + std::round(31 * s)},
-                         brush);
-    }
-    // The actions: a card each, its icon and name; pressed, its edge glows
-    // in its color and a ring spreads out, its icon pops (Play wiggles).
-    for (size_t i = 0; i < m_acts.size(); i++) {
-        const ActButton& button = m_acts[i];
-        const D2D1_RECT_F& r = button.rect;
-        const float hover = Hover(HoverKey(7700, (long long)button.act),
-                                  m_hover == kHitAct + (int)i);
-        const float radius = std::round(18 * s);
-        brush->SetColor(Fg(0.06f + 0.035f * hover));
-        GlassFill(target, {r, radius, radius}, brush);
-        const D2D1_ROUNDED_RECT edge{
-            {r.left + 0.5f, r.top + 0.5f, r.right - 0.5f, r.bottom - 0.5f},
-            radius - 0.5f,
-            radius - 0.5f};
-        brush->SetColor(Fg(0.09f + 0.06f * hover));
-        target->DrawRoundedRectangle(edge, brush, 1);
-        const double popped = now - button.popAt;
-        const D2D1_COLOR_F tint = D2D1::ColorF(kPetActColors[(int)button.act]);
-        if (popped >= 0 && popped < kPetGlowSeconds) {
-            const float glow = 1 - (float)(popped / kPetGlowSeconds);
-            brush->SetColor(D2D1::ColorF(tint.r, tint.g, tint.b, glow));
-            target->DrawRoundedRectangle(edge, brush, 1);
-            const float spread = (1 - glow) * 12 * s;
-            brush->SetColor(D2D1::ColorF(tint.r, tint.g, tint.b, glow * 0.5f));
-            target->DrawRoundedRectangle(
-                {{r.left - spread / 2, r.top - spread / 2, r.right + spread / 2,
-                  r.bottom + spread / 2},
-                 radius + spread / 2,
-                 radius + spread / 2},
-                brush, std::max(spread, 0.5f));
-        }
-        float scale = 1;
-        float turn = 0;
-        if (popped >= 0 && popped < kPetPopSeconds) {
-            PetPopPose(button.act == Act::Play, popped / kPetPopSeconds, &scale,
-                       &turn);
-        }
-        DrawIcon(target, brush, button.act, IconCenter(button), 24 * s * scale,
-                 turn, 1);
-        const PCWSTR label = button.act == Act::Food ? Tr(L"Food", L"Comida")
-                             : button.act == Act::Water
-                                 ? Tr(L"Water", L"Água")
-                             : button.act == Act::Love
-                                 ? Tr(L"Cuddle", L"Carinho")
-                                 : Tr(L"Play", L"Jogar");
-        brush->SetColor(Fg(0.9f));
-        target->DrawText(label, (UINT32)wcslen(label), m_actFormat.get(),
-                         {r.left + std::round(4 * s),
-                          r.top + std::round(42 * s),
-                          r.right - std::round(4 * s),
-                          r.top + std::round(60 * s)},
-                         brush);
-    }
-    // The icons in the air: up and over in a curve, growing, then
-    // shrinking into her.
-    for (const Fly& fly : m_flies) {
-        const float e = (float)EaseInOutCubic(
-            std::clamp((now - fly.at) / kPetFlySeconds, 0.0, 1.0));
-        const D2D1_POINT_2F to = PetCenter();
-        const D2D1_POINT_2F bend{
-            fly.from.x + (to.x - fly.from.x) * 0.4f,
-            fly.from.y + (to.y - fly.from.y) * 0.4f - 140 * s};
-        const float u = 1 - e;
-        const D2D1_POINT_2F at{
-            u * u * fly.from.x + 2 * u * e * bend.x + e * e * to.x,
-            u * u * fly.from.y + 2 * u * e * bend.y + e * e * to.y};
-        const float size = e < 0.5f ? 1 + e : 1.5f - (e - 0.5f) * 2.3f;
-        const float spin = fly.act == Act::Food    ? -200.0f
-                           : fly.act == Act::Water ? 30.0f
-                                                   : 0.0f;
-        const float opacity = e < 0.5f ? 1 : 1 - (e - 0.5f) * 1.4f;
-        DrawIcon(target, brush, fly.act, at, 24 * s * size, spin * e, opacity);
-    }
-}
-
-// Why she is as she is, under a hairline: "Now" and her mood's reason, then
-// what she did lately, each row with its time, what it was and her sound
-// then (its name, or why it didn't play). A new reason fades in over the
-// old one; a new row comes in at the top as the others slide down.
-void PetPanel::DrawWhy(ID2D1RenderTarget* target,
-                       ID2D1SolidColorBrush* brush,
-                       double now) {
-    const float s = m_scale;
-    const float pad = std::round(kPetPanelPad * s);
-    const float right = (float)m_homeSize.cx - pad;
-    const float row = std::round(kPetWhyRow * s);
-    const float textLeft = pad + std::round(74 * s);
-    const float soundLeft = right - std::round(150 * s);
-    const auto text = [&](const std::wstring& line, IDWriteTextFormat* format,
-                          float left, float rightEnd, float top, float alpha) {
-        if (alpha <= 0.01f || line.empty()) {
-            return;
-        }
-        brush->SetColor(Fg(alpha));
-        target->DrawText(line.c_str(), (UINT32)line.size(), format,
-                         {left, top, rightEnd, top + row}, brush);
-    };
-    brush->SetColor(Fg(0.08f));
-    target->FillRectangle(
-        {pad, m_whyTop, right, m_whyTop + std::max(1.0f, std::round(s))},
-        brush);
-    const float top = m_whyTop + std::round(9 * s);
-    text(Tr(L"Now", L"Agora"), m_smallFormat.get(), pad, textLeft, top, 0.45f);
-    const double fading = now - m_nowAt;
-    const float in =
-        fading < kPetWhyFade ? (float)(fading / kPetWhyFade) : 1.0f;
-    text(m_nowBefore, m_smallFormat.get(), textLeft, right, top,
-         0.9f * (1 - in));
-    text(m_nowText, m_smallFormat.get(), textLeft, right,
-         top + (1 - in) * 3 * s, 0.9f * in);
-    // What she did lately: the newest coming in from above, the others
-    // sliding down to their rows (kept to the list's room).
-    const float listTop = top + row;
-    if (g_petLog.empty()) {
-        text(Tr(L"What she reacts to shows up here, with her sound",
-                L"O que ela reagir aparece aqui, com o som dela"),
-             m_smallFormat.get(), textLeft, right, listTop, 0.4f);
-        return;
-    }
-    const double sliding = now - m_logAt;
-    const float e = sliding < kPetWhySlide
-                        ? (float)(1 - std::pow(1 - sliding / kPetWhySlide, 3))
-                        : 1.0f;
-    target->PushAxisAlignedClip(
-        {pad, listTop, right, listTop + row * (float)kPetLogMost},
-        D2D1_ANTIALIAS_MODE_ALIASED);
-    for (size_t i = 0; i < g_petLog.size(); i++) {
-        const PetLogEntry& entry = g_petLog[i];
-        const float y = listTop + row * (float)i - (1 - e) * row;
-        const float alpha = i == 0 ? e : 1.0f;
-        text(entry.at, m_smallFormat.get(), pad, textLeft, y, 0.45f * alpha);
-        text(entry.what, m_smallFormat.get(), textLeft,
-             soundLeft - std::round(8 * s), y, 0.85f * alpha);
-        if (entry.sound == PetSound::Count ||
-            entry.outcome == PetSoundOutcome::None) {
-            continue;
-        }
-        const bool played = entry.outcome == PetSoundOutcome::Played;
-        const PetSoundInfo& info = kPetSoundInfo[(int)entry.sound];
-        const std::wstring why =
-            played ? std::wstring(Tr(info.english, info.portuguese))
-            : entry.outcome == PetSoundOutcome::Off
-                ? Tr(L"Her sounds off", L"Sons dela desligados")
-            : entry.outcome == PetSoundOutcome::EventOff
-                ? Tr(L"That sound off", L"Esse som desligado")
-            : entry.outcome == PetSoundOutcome::FullScreen
-                ? Tr(L"Full screen: silent", L"Tela cheia: sem som")
-                : Tr(L"Do not disturb: silent", L"Não perturbe: sem som");
-        const WCHAR glyph[2] = {played ? (WCHAR)0xE767 : (WCHAR)0xE74F, 0};
-        text(glyph, m_glyphFormat.get(), soundLeft,
-             soundLeft + std::round(16 * s), y, (played ? 0.8f : 0.4f) * alpha);
-        text(why, m_smallFormat.get(), soundLeft + std::round(22 * s), right,
-             y, (played ? 0.8f : 0.45f) * alpha);
-    }
-    target->PopAxisAlignedClip();
-}
-
-// The games' view: back, the tabs with their pill (in her color) gliding to
-// the game picked, the stage (coming up as a game is picked), and the column
-// beside it.
-void PetPanel::DrawGames(ID2D1RenderTarget* target,
-                         ID2D1SolidColorBrush* brush,
-                         double now) {
-    const float s = m_scale;
-    const D2D1_COLOR_F pet = PetColor();
-    if (m_indSnap) {
-        SnapIndicator();
-    }
-    // Back to her.
-    const float backHover = Hover(HoverKey(7701, 1), m_hover == kHitBack);
-    const float backRadius = (m_back.bottom - m_back.top) / 2;
-    brush->SetColor(Fg(0.07f + 0.06f * backHover));
-    GlassFill(target, {m_back, backRadius, backRadius}, brush);
-    const WCHAR arrow[] = {0xE72B, 0};
-    const PCWSTR back = Tr(L"Back", L"Voltar");
-    brush->SetColor(Fg(0.9f));
-    target->DrawText(arrow, 1, m_glyphFormat.get(),
-                     {m_back.left + std::round(10 * s), m_back.top,
-                      m_back.left + std::round(28 * s), m_back.bottom},
-                     brush);
-    target->DrawText(back, (UINT32)wcslen(back), m_actFormat.get(),
-                     {m_back.left + std::round(30 * s), m_back.top,
-                      m_back.right - std::round(8 * s), m_back.bottom},
-                     brush);
-    // The games' tabs: her color's pill under the one picked, its label
-    // turning dark as the pill reaches it.
-    const float tabsRadius = (m_tabs.bottom - m_tabs.top) / 2;
-    brush->SetColor(Fg(0.08f));
-    GlassFill(target, {m_tabs, tabsRadius, tabsRadius}, brush);
-    const float inset = std::round(3 * s);
-    const D2D1_RECT_F pill{(float)m_indX, m_tabs.top + inset,
-                           (float)(m_indX + m_indW), m_tabs.bottom - inset};
-    const float pillRadius = (pill.bottom - pill.top) / 2;
-    brush->SetColor(pet);
-    target->FillRoundedRectangle({pill, pillRadius, pillRadius}, brush);
-    const D2D1_COLOR_F ink = PetInkOn(pet);
-    for (int i = 0; i < kPetGames; i++) {
-        const float hover = Hover(HoverKey(7702, i), m_hover == kHitTab + i);
-        const float cover = PetTabCover(m_tabRects[i].left, m_tabRects[i].right,
-                                        pill.left, pill.right);
-        const D2D1_COLOR_F idle = Fg(0.6f + 0.2f * hover);
-        D2D1_COLOR_F label = PetMix(idle, ink, cover);
-        label.a = idle.a + (1 - idle.a) * cover;
-        brush->SetColor(label);
-        const PCWSTR name = PetGameName((PetGameId)i);
-        target->DrawText(name, (UINT32)wcslen(name), m_tabFormat.get(),
-                         m_tabRects[i], brush);
-    }
-    // The stage (the game draws it, her through DrawGamePet): a game just
-    // picked comes up from a little below, growing and fading in.
-    const double picked =
-        AnimationLevel() >= 2
-            ? 1.0
-            : std::clamp((now - m_swapAt) / kPetStageSeconds, 0.0, 1.0);
-    D2D1_MATRIX_3X2_F was;
-    target->GetTransform(&was);
-    const bool coming = picked < 1 && m_gameLayer;
-    if (coming) {
-        const float e = 1 - (float)std::pow(1 - picked, 3.0);
-        const float cx = (m_stage.left + m_stage.right) / 2;
-        const float cy = (m_stage.top + m_stage.bottom) / 2;
-        const float grown = 0.98f + 0.02f * e;
-        target->SetTransform(
-            D2D1::Matrix3x2F::Translation(-cx, -cy) *
-            D2D1::Matrix3x2F::Scale(grown, grown) *
-            D2D1::Matrix3x2F::Translation(cx, cy + (1 - e) * 10 * s) *
-            *D2D1::Matrix3x2F::ReinterpretBaseType(&was));
-        target->PushLayer(
-            D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr,
-                                  D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                  D2D1::IdentityMatrix(), e),
-            m_gameLayer.get());
-    }
-    m_games.Draw({target, brush, m_stage, &PetPanel::DrawGamePet, this}, now);
-    if (coming) {
-        target->PopLayer();
-        target->SetTransform(was);
-    }
-    DrawSide(target, brush, now);
-}
-
-// The column beside the stage: the game's name and rules, the Play button,
-// its record and the best five, each sliding in after the one before.
-void PetPanel::DrawSide(ID2D1RenderTarget* target,
-                        ID2D1SolidColorBrush* brush,
-                        double now) {
-    const float s = m_scale;
-    constexpr auto kClip = D2D1_DRAW_TEXT_OPTIONS_CLIP;
-    const PetGameId id = (PetGameId)m_game;
-    const auto& records = m_games.Records()[m_game];
-    const bool still = AnimationLevel() >= 2;
-    // How far the `i`th item has come in (0 to 1), and how far it still
-    // has to slide.
-    const auto arrived = [&](int i, float* shift) {
-        const double e = still ? 1.0
-                               : std::clamp((now - m_rowsAt - i * kPetRowGap) /
-                                                kPetRowSeconds,
-                                            0.0, 1.0);
-        const float eased = 1 - (float)((1 - e) * (1 - e));
-        *shift = (1 - eased) * 8 * s;
-        return eased;
-    };
-    const auto shade = [&](float alpha, float shown) {
-        D2D1_COLOR_F color = Fg(alpha);
-        color.a *= shown;
-        return color;
-    };
-    if (m_titleLayout) {
-        brush->SetColor(Fg(0.95f));
-        target->DrawTextLayout({m_sideLeft, m_stage.top}, m_titleLayout.get(),
-                               brush, kClip);
-    }
-    if (m_helpLayout) {
-        brush->SetColor(Fg(0.6f));
-        target->DrawTextLayout({m_sideLeft, m_helpTop}, m_helpLayout.get(),
-                               brush, kClip);
-    }
-    // Play: her color, lighter under the mouse.
-    const D2D1_COLOR_F pet = PetColor();
-    const float hover = Hover(HoverKey(7703, 0), m_hover == kHitPlay);
-    const float playRadius = (m_play.bottom - m_play.top) / 2;
-    brush->SetColor(PetMix(pet, {1, 1, 1, 1}, 0.16f * hover));
-    target->FillRoundedRectangle({m_play, playRadius, playRadius}, brush);
-    const PCWSTR play = Tr(L"Play", L"Jogar");
-    brush->SetColor(PetInkOn(pet));
-    target->DrawText(play, (UINT32)wcslen(play), m_actFormat.get(), m_play,
-                     brush);
-    // Its record, then the best five.
-    float shift = 0;
-    float shown = arrived(0, &shift);
-    const std::wstring best =
-        records.empty()
-            ? std::wstring(Tr(L"No record yet", L"Sem recorde ainda"))
-            : FilledText(Tr(L"Record: %s", L"Recorde: %s"),
-                         {PetGameFormatValue(id, records[0].value)});
-    brush->SetColor(shade(0.55f, shown));
-    target->DrawText(best.c_str(), (UINT32)best.size(), m_smallFormat.get(),
-                     {m_sideLeft + shift, m_infoTop,
-                      m_sideLeft + m_sideWidth + shift,
-                      m_infoTop + std::round(18 * s)},
-                     brush);
-    const PCWSTR title = Tr(L"Your best 5", L"Seus 5 melhores");
-    brush->SetColor(shade(0.5f, shown));
-    target->DrawText(title, (UINT32)wcslen(title), m_smallFormat.get(),
-                     {m_sideLeft + shift, m_recordsTop,
-                      m_sideLeft + m_sideWidth + shift,
-                      m_recordsTop + std::round(18 * s)},
-                     brush);
-    const float row = std::round(kPetPanelRow * s);
-    if (records.empty() && m_noneLayout) {
-        brush->SetColor(shade(0.4f, shown));
-        target->DrawTextLayout({m_sideLeft + shift, m_rowsTop},
-                               m_noneLayout.get(), brush, kClip);
-    }
-    for (size_t i = 0; i < records.size() && i < kPetGameTop; i++) {
-        const PetGameRecord& record = records[i];
-        shown = arrived((int)i, &shift);
-        const float top = m_rowsTop + row * i;
-        const D2D1_RECT_F r{m_sideLeft + shift, top,
-                            m_sideLeft + m_sideWidth + shift,
-                            top + row - std::round(3 * s)};
-        brush->SetColor(Fg(0.05f * shown));
-        target->FillRoundedRectangle({r, std::round(8 * s), std::round(8 * s)},
-                                     brush);
-        WCHAR rank[8];
-        swprintf_s(rank, L"%d.", (int)i + 1);
-        brush->SetColor(shade(0.4f, shown));
-        target->DrawText(rank, (UINT32)wcslen(rank), m_smallFormat.get(),
-                         {r.left + std::round(8 * s), r.top,
-                          r.left + std::round(28 * s), r.bottom},
-                         brush);
-        std::wstring text = PetGameFormatValue(id, record.value);
-        if (!record.extra.empty()) {
-            text += L" · " + record.extra;
-        }
-        brush->SetColor(shade(i == 0 ? 0.95f : 0.8f, shown));
-        target->DrawText(text.c_str(), (UINT32)text.size(), m_smallFormat.get(),
-                         {r.left + std::round(30 * s), r.top,
-                          r.right - std::round(86 * s), r.bottom},
-                         brush);
-        brush->SetColor(shade(0.4f, shown));
-        target->DrawText(record.date.c_str(), (UINT32)record.date.size(),
-                         m_smallRight.get(),
-                         {r.right - std::round(84 * s), r.top,
-                          r.right - std::round(8 * s), r.bottom},
-                         brush);
-    }
-}
-
-// One of the views at `x` (in the panel), fading when it is not wholly
-// there.
-void PetPanel::DrawView(ID2D1RenderTarget* target,
-                        ID2D1SolidColorBrush* brush,
-                        double now,
-                        bool games,
-                        float x,
-                        float alpha) {
-    if (alpha <= 0.01f) {
-        return;
-    }
-    D2D1_MATRIX_3X2_F was;
-    target->GetTransform(&was);
-    target->SetTransform(D2D1::Matrix3x2F::Translation(std::round(x), 0) *
-                         *D2D1::Matrix3x2F::ReinterpretBaseType(&was));
-    const bool fading = alpha < 0.99f && m_viewLayer;
-    if (fading) {
-        target->PushLayer(
-            D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr,
-                                  D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                  D2D1::IdentityMatrix(), alpha),
-            m_viewLayer.get());
-    }
-    if (games) {
-        DrawGames(target, brush, now);
-    } else {
-        DrawMain(target, brush, now);
-    }
-    if (fading) {
-        target->PopLayer();
-    }
-    target->SetTransform(was);
-}
-
-void PetPanel::Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush) {
-    if (!m_nameFormat || !m_textFormat || !m_smallFormat || !m_smallRight ||
-        !m_valueFormat || !m_labelFormat || !m_actFormat || !m_tabFormat ||
-        !m_titleFormat || !m_glyphFormat) {
-        return;
-    }
-    const double now = NowSeconds();
-    MakeIcons(target);
-    MakeTargetResources(target);
-    // Both views while they slide (her out to the left, the games in from
-    // the right), each in its place in the panel's size: the one it is going
-    // to fills it, the other is centered on it.
-    const float s = m_scale;
-    const float v = (float)std::clamp(m_view, 0.0, 1.0);
-    const float homeWidth = std::round(kPetPanelWidth * s);
-    const float gamesWidth = std::round(kPetPanelGamesWidth * s);
-    const PetViewPose home = PetViewAt(false, v, homeWidth);
-    const PetViewPose games = PetViewAt(true, v, gamesWidth);
-    DrawView(target, brush, now, false, (m_size.cx - homeWidth) / 2 + home.x,
-             home.alpha);
-    DrawView(target, brush, now, true, (m_size.cx - gamesWidth) / 2 + games.x,
-             games.alpha);
-    // The close button, on both views.
-    const float hover = Hover(HoverKey(7701, 0), m_hover == kHitClose);
-    if (hover > 0) {
-        brush->SetColor(Fg(0.08f * hover));
-        target->FillEllipse(
-            {{(m_close.left + m_close.right) / 2,
-              (m_close.top + m_close.bottom) / 2},
-             (m_close.right - m_close.left) / 2,
-             (m_close.bottom - m_close.top) / 2},
-            brush);
-    }
-    const WCHAR close[] = {0xE711, 0};
-    brush->SetColor(Fg(0.45f + 0.4f * hover));
-    target->DrawText(close, 1, m_glyphFormat.get(), m_close, brush);
-}
-
 // Its small pill, in the window: the pill's height, as wide as the time and
 // rounded ends, in the pill's middle.
 D2D1_RECT_F Island::HiddenClockRect(float scale) {
@@ -112040,26 +99932,10 @@ D2D1_RECT_F Island::HiddenClockRect(float scale) {
     if (m_hiddenClockLayout) {
         m_hiddenClockLayout->GetMetrics(&metrics);
     }
-    // (The pet on the Island upright: thin against its side.)
-    if (m_vertical && !m_bar && m_hiddenPet) {
-        return PetSideRect(m_sideLeft ? 0 : (float)m_size.cx,
-                           (m_pill.top + m_pill.bottom) / 2,
-                           PetHeight(scale),
-                           scale);
-    }
-    // (The Bar upright: as wide as the bar, in the middle of its side; taller
-    // with the pet over the time.)
+    // (The Bar upright: as wide as the bar, in the middle of its side.)
     if (m_vertical) {
-        float along = std::max(std::ceil(metrics.height) + 16 * scale,
-                               (m_pill.right - m_pill.left) * 0.75f);
-        if (m_hiddenPet) {
-            const float face = PetHeight(scale);
-            along = std::max(metrics.width > 0
-                                 ? std::ceil(metrics.height) + face +
-                                       std::round(6 * scale) + 16 * scale
-                                 : face + 16 * scale,
-                             (m_pill.right - m_pill.left) * 0.75f);
-        }
+        const float along = std::max(std::ceil(metrics.height) + 16 * scale,
+                                     (m_pill.right - m_pill.left) * 0.75f);
         const float centerY = (m_pill.top + m_pill.bottom) / 2;
         return {m_pill.left, centerY - along / 2, m_pill.right,
                 centerY + along / 2};
@@ -112079,39 +99955,17 @@ D2D1_RECT_F Island::HiddenClockRect(float scale) {
         return D2D1_RECT_F{rect.left + shift, rect.top, rect.right + shift,
                            rect.bottom};
     };
-    // Only what's playing, and/or the pet: its thin pill against the line's
-    // edge.
+    // Only what's playing: its thin pill against the line's edge.
     if (m_hiddenMusicAlone && !m_bar) {
-        const float edge = AtBottom() ? (float)m_size.cy : 0;
-        if (!m_hiddenPet) {
-            return onLine(MusicLineRect(centerX, edge, bars, scale));
-        }
-        return onLine(PetLineRect(
-            centerX, edge,
-            PetContent(scale) +
-                (m_hiddenMusic
-                     ? std::round(8 * scale) + MusicLineContent(bars, scale)
-                     : 0),
-            scale));
+        return onLine(MusicLineRect(
+            centerX, AtBottom() ? (float)m_size.cy : 0, bars, scale));
     }
     const float music =
         m_hiddenMusic ? MusicLineContent(bars, scale) + std::round(8 * scale)
                       : 0;
-    // (The pet at the left end, beside the others.)
-    const float pet =
-        m_hiddenPet
-            ? PetContent(scale) +
-                  (ring > 0 || music > 0 || metrics.width > 0
-                       ? std::round(8 * scale)
-                       : 0)
-            : 0;
-    const bool petAlone =
-        pet > 0 && ring <= 0 && music <= 0 && metrics.width <= 0;
     const float width =
         std::min(std::ceil(metrics.widthIncludingTrailingWhitespace) + ring +
-                     music + pet +
-                     std::max(height, 24 * scale) *
-                         (petAlone ? PetRoomShare() : 1.0f),
+                     music + std::max(height, 24 * scale),
                  m_pill.right - m_pill.left);
     // Against the screen's edge (islandHideClockEdge, #6997): as thin as its
     // text, and as far past the edge, so only its far corners show rounded.
@@ -112121,10 +99975,7 @@ D2D1_RECT_F Island::HiddenClockRect(float scale) {
                   : m_position.y <= m_monitor.top)) {
         const float thin = std::min(
             height, std::max({std::ceil(metrics.height) + 6 * scale, ring,
-                              music > 0 ? kMusicLineThickness * scale : 0,
-                              pet > 0 ? kPetThickness * scale *
-                                            std::max(1.0f, PetSizeShare())
-                                      : 0}));
+                              music > 0 ? kMusicLineThickness * scale : 0}));
         const float edge = atBottom ? (float)m_size.cy : 0;
         return onLine({centerX - width / 2, edge - thin, centerX + width / 2,
                        edge + thin});
@@ -112885,7 +100736,6 @@ void Island::UpdateNetwork() {
     if (m_netState == NetState::Online && before != NetState::Online) {
         OnInternetBack();
     }
-    PetNetworkStep();
 }
 
 void Island::SetNetworkGlyph(std::wstring glyph) {
@@ -113500,10 +101350,7 @@ void Island::OnNetworkChanged() {
     Render();
 }
 
-void Island::OnVolumeChanged(bool levelChanged) {
-    // (Told to her below, if the pill's volume changes.)
-    const std::wstring before =
-        levelChanged ? PetVolumeKey() : std::wstring();
+void Island::OnVolumeChanged() {
     // A microphone the island muted, unmuted elsewhere: its level back.
     if (m_main && m_devices && !MicrophoneLevels().empty()) {
         RestoreMicrophoneLevels(m_devices.get(), false, false);
@@ -113513,7 +101360,6 @@ void Island::OnVolumeChanged(bool levelChanged) {
     m_microphoneGlyph = MicrophoneGlyph();
     UpdateVolumePercent(volume.get());
     Render();
-    PetVolumeHeard(before);
 }
 
 void Island::StartBrightnessThread(LPTHREAD_START_ROUTINE proc) {
@@ -114824,18 +102670,6 @@ void Island::Layout() {
                 m_shelfText.text = std::to_wstring(Shelf().size());
                 addSideText(IslandItem::Shelf, m_shelfText);
                 break;
-            case PillGroup::Pet: {
-                // Faísca: as tall as most of the pill, a little
-                // wider, both times her size (see DrawPillPet).
-                const float petWidth = std::round(
-                    height * kPetPillShare * 1.05f * PetSizeShare());
-                m_slots.push_back({IslandItem::Pet,
-                                   {x, 0, x + petWidth, height},
-                                   L"",
-                                   kPetFont});
-                x += petWidth + spacing;
-                break;
-            }
             case PillGroup::Visualizer: {
                 // (Wider with wider bars or more room between them.)
                 const float vizWidth = std::max(
@@ -116964,9 +104798,6 @@ void Island::ShowToasts(std::vector<IslandToast> toasts) {
     for (const auto& toast : toasts) {
         AddUnread(toast);
     }
-    if (!toasts.empty()) {
-        PetGlad();
-    }
     // (A notch without the bell, or another monitor's island not chosen to
     // show them: only its apps' icons. The main island also handles Windows'
     // banners and the sounds, see g_notifyScreens.)
@@ -117505,7 +105336,6 @@ void Island::Render(bool force) {
     }
     UpdateVisualizerTimer();
     UpdateFillTimer();
-    UpdatePetTimer();
     UpdateViceFlowTimer();
     UpdateGlass();
     RenderTrayTip();
@@ -117702,54 +105532,21 @@ void Island::Render(bool force) {
     const std::wstring flowKey = ViceAmount() > 0.01f
                                      ? std::to_wstring(m_viceFlowStep)
                                      : std::wstring();
-    // Faísca's picture apart (see m_drawnPet): alone, while nothing else
-    // of the island moves, only where the pets were is drawn again.
-    const std::wstring petKey =
-        m_petTimerOn ? std::to_wstring(m_petPicture) : std::wstring();
-    const bool petChanged = petKey != m_drawnPet;
     const bool flowChanged = flowKey != m_drawnFlow;
-    if (!force && key == m_drawnKey && !petChanged && !flowChanged) {
+    if (!force && key == m_drawnKey && !flowChanged) {
         return;
     }
-    // Only her picture (while nothing else moves) and/or the neon's flow
-    // changed: drawn again only where they were drawn (the neon once it
-    // was drawn somewhere).
-    const bool partial = !force && key == m_drawnKey &&
-                         (!petChanged || m_springsStill) &&
-                         (!flowChanged || !IsRectEmpty(&m_neonArea));
-    const bool petOnly = partial && !flowChanged;
-    // Only her picture changed and nothing of hers is in the island (she's
-    // in her own window, with no glow in the pill nor a line pet): the
-    // island stays as it is, only her window is drawn again.
-    if (petOnly && m_petWindowLast && m_petKinds == 0 &&
-        IsRectEmpty(&m_petArea) && PetWindowWanted() && !m_away) {
-        m_drawnPet = petKey;
-        m_petWindowDrawn = true;
-        RenderPetWindow();
-        return;
-    }
-    RECT changed{};
-    if (petChanged) {
-        changed = m_petArea;
-    }
-    if (flowChanged) {
-        UnionRect(&changed, &changed, &m_neonArea);
-    }
-    if (!m_canvas.Begin(m_size, 0, partial ? &changed : nullptr)) {
+    // Only the neon's flow changed: drawn again only where it was drawn
+    // (once it was drawn somewhere).
+    const bool partial =
+        !force && key == m_drawnKey && !IsRectEmpty(&m_neonArea);
+    if (!m_canvas.Begin(m_size, 0, partial ? &m_neonArea : nullptr)) {
         return;
     }
     m_drawnKey = key;
-    m_drawnPet = petKey;
     m_drawnFlow = flowKey;
-    // (Her picture alone redraws only where she is: the neon stays drawn.)
-    if (!petOnly) {
-        m_viceDrawn = false;
-    }
-    const RECT petBefore = m_petArea;
-    const int petKindsBefore = m_petKinds;
+    m_viceDrawn = false;
     const RECT neonBefore = m_neonArea;
-    m_petArea = {};
-    m_petKinds = 0;
     m_neonArea = {};
     // (A title scrolling says so as it's drawn; kept while nothing's drawn,
     // in its pauses.)
@@ -117804,9 +105601,7 @@ void Island::Render(bool force) {
         // rather than the window behind; a few rows more where another
         // monitor lies across the edge, like the Island's.
         const float hover = (float)std::clamp(m_lineHover, 0.0, 1.2);
-        if ((barLine > 0.5f ||
-             (m_hiddenPet && BarHidesToLine() && clock > 0.5f)) &&
-            !m_away) {
+        if (barLine > 0.5f && !m_away) {
             const float along = m_vertical ? m_pill.bottom - m_pill.top
                                            : m_pill.right - m_pill.left;
             const float zone =
@@ -117854,14 +105649,9 @@ void Island::Render(bool force) {
             if (clear || (g_settings.islandFrosted && g_transparencyEffects)) {
                 fill.a *= std::clamp(std::max(clock, barLine) * 2, 0.0f, 1.0f);
             }
-            // (Only the pet on the small pill: as see-through as the line.
-            // A banner drops apart under it: the pill keeps what it shows.)
-            const float petClear = PetPillSeeThrough(
-                clock * (1 - std::clamp(edgeText * 2, 0.0f, 1.0f)));
             if (liquid) {
                 addLiquid(rect, radius,
-                          (float)std::clamp(m_appear, 0.0, 1.0) * (1 - gray) *
-                              (1 - petClear));
+                          (float)std::clamp(m_appear, 0.0, 1.0) * (1 - gray));
             }
             if (overLiquid) {
                 fill = D2D1::ColorF(0, 0, 0, 1.0f / 255);
@@ -117881,8 +105671,7 @@ void Island::Render(bool force) {
                                  fill.a + (lineColor.a - fill.a) * gray};
             }
             brush->SetOpacity(
-                (1 - gray * (1 - g_settings.islandLineOpacity / 100.0f)) *
-                (1 - petClear));
+                1 - gray * (1 - g_settings.islandLineOpacity / 100.0f));
             brush->SetColor(fill);
             target->FillRoundedRectangle({rect, radius, radius}, brush.get());
             const float edge =
@@ -117962,11 +105751,9 @@ void Island::Render(bool force) {
                                            m_pill.left + 1, m_pill.bottom},
                 brush.get());
         }
-        // Her light in its background (islandPetGlow), and the Vice theme's
-        // neon line along it (going as it closes, above), not on a
-        // see-through bar nor as it closes.
+        // The Vice theme's neon line along it (going as it closes, above),
+        // not on a see-through bar nor as it closes.
         if (!clear && clock <= 0.001f && barLine <= 0.001f) {
-            DrawPillGlow(target, m_pill, 0, nullptr, 1);
             DrawViceEdge(target, m_pill, 0, nullptr, ViceAmount());
         }
         // A new notification: a banner drops out of the bar's middle, like a
@@ -118057,9 +105844,6 @@ void Island::Render(bool force) {
                 lineMix *= 1 - std::clamp(clock, 0.0f, 1.0f);
             }
         }
-        // (Only the pet on the small pill: as see-through as the line, not
-        // as a banner or a peeking app grows out of it.)
-        float petClear = PetPillSeeThrough(clock);
         // A new app peeking out: the line becomes a small black pill.
         const float peek = PeekAmount(NowSeconds());
         if (peek > 0) {
@@ -118145,13 +105929,9 @@ void Island::Render(bool force) {
         // out of the line as it opens (and staying with a banner).
         ID2D1PathGeometry* notchFill = nullptr;
         ID2D1PathGeometry* notchLine = nullptr;
-        // (The Liquid Glass under it as much as the line, the pet's
-        // see-through small pill and the dot's growing leave.)
-        const float liquidOpacity =
-            (1 - lineMix) * AppearFade() *
-            (1 - PetPillSeeThrough(
-                     clock * (1 - std::clamp(banner * 3, 0.0f, 1.0f)) *
-                     (1 - std::clamp(edgeText * 2, 0.0f, 1.0f))));
+        // (The Liquid Glass under it as much as the line and the dot's
+        // growing leave.)
+        const float liquidOpacity = (1 - lineMix) * AppearFade();
         if (m_notch >= 0 && rect.top < 0.5f) {
             const float shoulder = NotchShoulderWidth() *
                                    std::clamp(e, 0.0f, 1.0f) *
@@ -118189,10 +105969,7 @@ void Island::Render(bool force) {
             LineOpens()
                 ? g_settings.islandLineOpacity / 100.0f * (float)m_lineFade
                 : 0.0f;
-        petClear *= (1 - std::clamp(banner * 3, 0.0f, 1.0f)) *
-                    (1 - std::clamp(peek * 3, 0.0f, 1.0f)) *
-                    (1 - std::clamp(edgeText * 2, 0.0f, 1.0f));
-        brush->SetOpacity((1 - lineMix * (1 - lineOpacity)) * (1 - petClear));
+        brush->SetOpacity(1 - lineMix * (1 - lineOpacity));
         // (Over the Liquid Glass, its own bright edge; only the line's.)
         const float edge =
             (overLiquid ? 0.0f : 0.10f * EdgeAmount()) + 0.3f * lineMix;
@@ -118206,15 +105983,6 @@ void Island::Render(bool force) {
             DrawInsetEdge(target, rect, radius, brush.get());
         }
         brush->SetOpacity(1);
-        // Her light in its background (islandPetGlow): not as its line,
-        // nor with a banner, a peek or only the clock, coming with the
-        // contents.
-        if (const float glow =
-                (1 - lineMix) * (1 - std::clamp(banner * 3, 0.0f, 1.0f)) *
-                (float)std::clamp((m_expand - 0.6) / 0.4, 0.0, 1.0);
-            glow > 0.01f && clock < 0.05f && peek < 0.05f) {
-            DrawPillGlow(target, rect, radius, notchFill, glow);
-        }
         // The Vice theme's neon line along its edge facing the screen's
         // middle: coming as it opens out of its line or its dot, and on a
         // banner, not on the small pills of a peeking app or the clock.
@@ -118712,12 +106480,6 @@ void Island::Render(bool force) {
                     }
                 }
                 target->PopAxisAlignedClip();
-                continue;
-            }
-            if (slot.font == kPetFont) {
-                DrawPillPet(target, slot,
-                            contentOpacity * slot.alpha *
-                                std::clamp(slot.scale, 0.0f, 1.0f));
                 continue;
             }
             if (slot.font == kVisualizerFont) {
@@ -119666,11 +107428,9 @@ void Island::Render(bool force) {
     DrawTrayDrag(target, brush.get());
     DrawGroupDrag(target, brush.get());
 
-    // (A pet drawing came or went, or reached beyond where they were: all
-    // of it again, before anything is put on the window.)
-    if (m_canvas.Partial() &&
-        (!PetFrameInside(petBefore, petKindsBefore, m_petArea, m_petKinds) ||
-         !PetFrameInside(neonBefore, 0, m_neonArea, 0))) {
+    // (The neon reached beyond where it was: all of it again, before
+    // anything is put on the window.)
+    if (m_canvas.Partial() && !FrameInside(neonBefore, m_neonArea)) {
         m_canvas.Finish();
         Render(true);
         return;
@@ -119706,8 +107466,6 @@ void Island::Render(bool force) {
     RenderPlacedBanner();
     // (The neon drawn now or not: its flow's timer follows.)
     UpdateViceFlowTimer();
-    m_petWindowLast = m_petWindowDrawn;
-    RenderPetWindow();
     PublishTrayPlaces();
 }
 
@@ -120203,9 +107961,6 @@ std::wstring Island::ItemTip(IslandItem item, const std::wstring& text) const {
     }
     if (item == IslandItem::FocusedApp) {
         return FocusedText();
-    }
-    if (item == IslandItem::Pet) {
-        return PetName();
     }
     if (item == IslandItem::Visualizer) {
         return Tr(L"Audio visualizer", L"Visualizador de áudio");
@@ -121252,15 +109007,12 @@ void Island::ListDrives(DWORD arrived) {
 }
 
 void Island::UpdateClipboardWatch() {
-    // (Not a notch without the bell: it doesn't show what's copied. She
-    // listens too while she reacts to screenshots; turned off, the
-    // listener goes.)
-    const bool pet =
-        PetListens() && PetReactionOn((int)PetReaction::Screenshot);
+    // (Not a notch without the bell: it doesn't show what's copied;
+    // turned off, the listener goes.)
     if (!m_hwnd) {
         return;
     }
-    const bool wanted = (ShowsNotices() && g_settings.islandClipboard) || pet;
+    const bool wanted = ShowsNotices() && g_settings.islandClipboard;
     if (wanted == m_clipboardWatched) {
         return;
     }
@@ -121775,29 +109527,16 @@ void Island::AnimationFrame() {
     {
         const bool clock = HiddenClockWanted();
         m_hiddenClockWanted = clock;
-        // (What's playing and the pet on it, kept as it goes back into the
-        // line.)
+        // (What's playing on it, kept as it goes back into the line.)
         if (clock) {
             m_hiddenMusic = MusicLineWanted();
-            m_hiddenPet = PetWanted();
-            m_hiddenMusicAlone = (m_hiddenMusic || m_hiddenPet) &&
-                                 !HiddenTimeWanted() && !TimerLineWanted();
+            m_hiddenMusicAlone = m_hiddenMusic && !HiddenTimeWanted() &&
+                                 !TimerLineWanted();
         }
         apps |= SpringTowards(m_hiddenClock, m_hiddenClockVelocity,
                               clock ? 1 : 0,
                               clock ? kOpenSeconds : kCloseSeconds, dt,
                               clock ? kBounceDamping : 1.0);
-    }
-    // The pets (islandPet): stepped while one is seen, a new picture for
-    // Render's key while one moves; no more frames asked for them here,
-    // their timer paces them (see UpdatePetTimer).
-    if (m_petTimerOn) {
-        StepPets(now);
-        if (PetsMoving(now) &&
-            now - m_petPictureAt >= kPetFrameMs / 1000.0 - 0.004) {
-            m_petPicture++;
-            m_petPictureAt = now;
-        }
     }
     // The Bar closing into its line (islandBarAutoHide), or back.
     if (m_bar) {
@@ -121820,7 +109559,7 @@ void Island::AnimationFrame() {
         // (Not while it shows a timer going: it changes every second.)
         if (!m_minimized || m_hover == IslandItem::Line ||
             m_bannerAmount > 0 || PeekAmount(now) > 0 || !m_lineAloneSince ||
-            TimerLineWanted() || MusicLineWanted() || PetWanted()) {
+            TimerLineWanted() || MusicLineWanted()) {
             m_lineAloneSince = now;
         }
         const bool due = LineFadeDue(now);
@@ -122144,16 +109883,12 @@ void Island::AnimationFrame() {
                               lyrics ? 0.6 : 0.38, dt,
                               lyrics ? 1.0 : kBounceDamping);
     }
-    // (Nothing else moving: her picture may be drawn alone, in this
-    // Render only; see m_springsStill.)
-    m_springsStill = !expanding && !apps;
     // (The neon flowing: a step with this frame when one is due, drawn in
     // its Render; most frames, none.)
     if (m_viceFlowOn && ViceFlowDue(now)) {
         StepViceFlow(now);
     }
     Render();
-    m_springsStill = false;
     // Started while drawing (another title measured, another cover decoded,
     // a title scrolling).
     if (m_mediaSwap > 0 || m_mediaCoverSwap > 0 || m_mediaMarquee ||
@@ -122578,7 +110313,7 @@ void Island::CheckShown() {
     // (The Bar hidden showing only the clock: shown, but not over a window.
     // Hiding as its line, it stays: the line, or the clock.)
     const bool barGone =
-        m_barHidden && !BarHidesToLine() && !PetOnLine() &&
+        m_barHidden && !BarHidesToLine() &&
         !(g_settings.islandHideClock && !m_hiddenClockCovered);
     // (Over borderless full-screen apps too, islandOverFullscreen.)
     const bool fullscreen =
@@ -124577,7 +112312,6 @@ void Island::ReadVisualizerSound() {
         if (m_vizFast > m_vizSlow * 1.25f + 0.05f &&
             now - m_vizBeatAt > 0.18) {
             m_vizBeatAt = now;
-            m_vizBeats++;
             m_vizKick = 0.35f;
         }
     }
@@ -124919,7 +112653,6 @@ void Island::CheckAlarms() {
             alarm.on = false;
             onceRang = true;
         }
-        PetHearsAll(PetReaction::Reminder);
         IslandToast toast;
         toast.glyph = 0xE823;
         toast.glyphColor = 0xFF9F0A;
@@ -125097,10 +112830,6 @@ void Island::CheckTimer() {
                 g_timer.rounds++;
             }
             g_timer.onBreak = !g_timer.onBreak;
-            // (A focus part over, not a break.)
-            if (g_timer.onBreak) {
-                PetHearsAll(PetReaction::PomodoroDone);
-            }
             clock.counted = 0;
             clock.startedAt =
                 NowSeconds() - (over > 0 && over < 60 ? over : 0);
@@ -125115,8 +112844,6 @@ void Island::CheckTimer() {
             toast.title = Tr(L"Time's up", L"Acabou o tempo");
             toast.text = DurationText(length, false);
             clock.Reset();
-            // (Faísca hears it like an alarm.)
-            PetHearsAll(PetReaction::Reminder);
         }
         QueueIslandToast(std::move(toast));
         ended = true;
@@ -125860,10 +113587,6 @@ void Island::ShowReminder(const CalendarEvent& event, bool missed) {
     toast.sticky = true;
     toast.reminder = true;
     m_reminderDay = {event.year, event.month, event.day};
-    // (A late one isn't news to her.)
-    if (!missed) {
-        PetHearsAll(PetReaction::Reminder);
-    }
     ShowOwnNotice(std::move(toast));
 }
 
@@ -128782,8 +116505,6 @@ DWORD Island::DragOverAt(IDataObject* data,
                          DWORD,
                          DWORD allowed) {
     IslandScope scope(this);
-    // (Faísca holds it while it's over the island.)
-    m_petHolding = g_settings.islandPet;
     POINT pt = screen;
     ScreenToClient(m_hwnd, &pt);
     std::wstring key;
@@ -128854,7 +116575,6 @@ void Island::HideShelfBubble() {
 
 void Island::DragGone() {
     IslandScope scope(this);
-    m_petHolding = false;
     KillTimer(m_hwnd, kFoldersDropTimerId);
     if (m_foldersPanel.IsOpen()) {
         SetTimer(m_hwnd, kFoldersDragLeftTimerId, kFoldersDragLeftMs, nullptr);
@@ -129959,9 +117679,6 @@ void Island::OnClick(IslandItem item, const std::wstring& appId) {
                     GlazeWorkspaceCommand(*monitor, _wtoi(appId.c_str())));
             }
             break;
-        case IslandItem::Pet:
-            OpenPetPanel();
-            break;
         case IslandItem::FocusedApp:
             // (The desktop: nothing to bring.)
             if (m_focusWindow) {
@@ -130336,22 +118053,10 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
             if (state != g_downloadState || permille != g_downloadPermille) {
                 g_downloadMovedAt = NowSeconds();
             }
-            const PetProgressStep step = PetProgressStepOf(
-                g_downloadState, g_downloadPermille,
-                g_downloadKind == kProgressKindCopy, state,
-                (int)(wParam >> 8 & 0xF) == kProgressKindCopy);
             g_downloadState = state;
             g_downloadKind = (int)(wParam >> 8 & 0xF);
             g_downloadBrowsers = (wParam >> 8 & kProgressFromBrowsers) != 0;
             g_downloadPermille = permille;
-            // (Told to her once, here, not per island's fill; not in the
-            // first seconds after Windows starts, see g_progressFrom.)
-            if (step != PetProgressStep::None &&
-                NowSeconds() >= g_progressFrom) {
-                PetHearsAll(step == PetProgressStep::CopyStarted
-                                ? PetReaction::FileCopy
-                                : PetReaction::Download);
-            }
             ForEachIsland(&Island::UpdateFill);
             return 0;
         }
@@ -130451,7 +118156,6 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
             return 0;
         }
         case WM_DEVICECHANGE:
-            PetDeviceStep(wParam, lParam);
             if (m_main && UsbDrivesWatched()) {
                 OnDeviceChange(wParam, lParam);
             }
@@ -130463,7 +118167,6 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
             break;
         case WM_CLIPBOARDUPDATE:
             m_clipboardTries = 0;
-            PetClipboardStep();
             OnClipboardChanged();
             return 0;
         case WM_APP_CLIPBOARD_READ:
@@ -130487,7 +118190,6 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                 {kMonitorTimerId, &Island::CheckMonitor, false},
                 {kInputMethodTimerId, &Island::StartInputMethodQuery, true},
                 {kAutoHideTimerId, &Island::CheckAutoHide, false},
-                {kPetTimerId, &Island::PetTick, false},
                 {kViceFlowTimerId, &Island::ViceFlowTick, false},
                 {kTrayAppTimerId, &Island::StopWatchingTrayAppWindows, false},
                 {kLyricsTimerId, &Island::StepLyrics, false},
@@ -130803,7 +118505,6 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                 case kStatusMediaVolume: {
                     const float level = (lParam & 0xFFFF) / 10000.0f;
                     const bool muted = (lParam & 0x10000) != 0;
-                    const std::wstring before = PetVolumeKey();
                     m_volumeGlyph = muted ? std::wstring{kGlyphMute}
                         : std::wstring{kGlyphVolume[level <= 0.001f ? 0 :
                             std::clamp((int)(level * 3) + 1, 1, 3)]};
@@ -130815,7 +118516,6 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                             Relayout();
                         }
                     }
-                    PetVolumeHeard(before);
                     StartAnimating();
                     break;
                 }
@@ -130833,9 +118533,8 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                     m_vizLookAt = 0;
                     [[fallthrough]];
                 case kStatusVolume:
-                    // (The microphone's mute too. A new output device isn't
-                    // a volume change for her.)
-                    OnVolumeChanged(wParam != kStatusAudioDevice);
+                    // (The microphone's mute too.)
+                    OnVolumeChanged();
                     m_control.Refresh();
                     break;
                 case kStatusNetwork:
@@ -130885,19 +118584,6 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
             }
             return 0;
 
-        // Faísca's care pauses while the session is locked (see
-        // UpdateCareWatch).
-        case WM_WTSSESSION_CHANGE:
-            if (g_petCare.running && wParam == WTS_SESSION_LOCK) {
-                PetCareSave();
-                g_petCare.paused = true;
-            } else if (g_petCare.running && wParam == WTS_SESSION_UNLOCK &&
-                       g_petCare.paused) {
-                g_petCare.paused = false;
-                g_petCare.at = PetCareClock();
-            }
-            return 0;
-
         case WM_POWERBROADCAST:
             if (wParam == PBT_POWERSETTINGCHANGE) {
                 const auto* setting = (const POWERBROADCAST_SETTING*)lParam;
@@ -130914,15 +118600,12 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                     }
                     return TRUE;
                 }
-                PetPowerStep(setting);
                 PostMessage(hWnd, WM_APP_STATUS, kStatusBattery, 0);
                 return TRUE;
             }
-            // (Waking up: what Windows tells then isn't news to her.)
             if (wParam == PBT_APMRESUMEAUTOMATIC ||
                 wParam == PBT_APMRESUMESUSPEND ||
                 wParam == PBT_APMRESUMECRITICAL) {
-                g_petResumedAt = NowSeconds();
                 // (The Recycle Bin watched and counted again in the minutes
                 // after, see kRecycleWarmupMs.)
                 if (m_recycleNotify) {
@@ -131001,8 +118684,6 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
             AddVlcMedia(&m_mediaState);
             m_mediaPanel.SetState(m_mediaState);
             UpdateMediaShown();
-            PetNoteMusicApp();
-            PetSongStep();
             NoteSongChange();
             Render();
             return 0;
@@ -131754,9 +119435,7 @@ DWORD WINAPI IslandThreadProc(LPVOID parameter) {
         ReleaseShareWindow();
         ReleaseGlass();
         ReleaseIconPictures();
-        ReleasePetPaints();
         ReleaseAudioSessions();
-        StopPetSounds();
         UnregisterIslandClasses();
     }
 

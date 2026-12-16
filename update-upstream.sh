@@ -4,9 +4,10 @@
 #   ./update-upstream.sh -n     only tells whether there is a new version
 # Cuts from the new version what the fork doesn't use (tools/slim.py: the other
 # languages, the manual), puts it on the "upstream" branch and merges it into
-# the branch you are on. The fork is a few small changes on top of the original, so git
-# applies them again by itself; when one no longer fits, the merge stops with
-# the conflicts listed. A merge that fits is compiled (./check.sh) before it
+# the branch you are on. Git applies the fork's changes again by itself; what
+# the original changed in the pet, which the fork doesn't have, stays out
+# (tools/keep-removed.py); when another change no longer fits, the merge stops
+# with the conflicts listed. A merge that fits is compiled (./check.sh) before it
 # is committed, and the result goes to the clipboard for Windhawk's editor.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -73,7 +74,10 @@ if ! { cp "$tmp.crlf" "$file" && git commit -qam "Upstream mac-island-dock $late
 fi
 git checkout -q "$branch"
 
-if ! git merge --no-commit --no-ff upstream >/dev/null 2>&1; then
+if ! git -c merge.conflictStyle=diff3 merge --no-commit --no-ff upstream \
+        >/dev/null 2>&1 &&
+    ! { [ "$(git diff --name-only --diff-filter=U)" = "$file" ] &&
+        python -I tools/keep-removed.py "$file" && git add "$file"; }; then
     echo >&2
     echo "A versão $latest mudou trechos em que o fork mexe:" >&2
     git diff --name-only --diff-filter=U | sed 's/^/  arquivo: /' >&2
