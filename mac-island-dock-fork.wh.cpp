@@ -47193,6 +47193,12 @@ constexpr UINT WM_APP_USAGE = WM_APP + 65;
 constexpr UINT WM_APP_USAGE_PANEL = WM_APP + 107;
 // How long a value takes to count to a new one on the pill, in seconds.
 constexpr double kUsageChangeSeconds = 0.8;
+// (Fork.) With nothing else moving, the numbers count in steps of this many
+// milliseconds instead of a frame per refresh: they change every 2 seconds,
+// and the island was laid out at the screen's full rate a third of the time
+// with the PC at rest (see Island::AnimationFrame).
+constexpr UINT_PTR kUsageCountTimerId = 110;
+constexpr UINT kUsageCountMs = 80;
 // How many measures the panel's graphs keep.
 constexpr size_t kUsageHistory = 60;
 
@@ -121970,10 +121976,10 @@ void Island::AnimationFrame() {
     apps |= m_clockWidth >= 0 &&
             SpringTowards(m_clockWidth, m_clockWidthVelocity,
                           m_clockWidthTarget, 0.45, dt);
-    for (double changedAt : m_usageChangedAt) {
-        if (changedAt && now - changedAt < kUsageChangeSeconds) {
-            apps = true;
-        }
+    // (Fork: paced apart, see kUsageCountMs.)
+    bool counting = false;
+    for (int i = 0; i < (int)std::size(m_usageChangedAt); i++) {
+        counting |= UsageChange(i) < 1;
     }
     for (auto& swap : m_glyphSwaps) {
         apps |= SpringDecoration(swap.t, swap.velocity, 0, 0.45, dt);
@@ -122168,6 +122174,9 @@ void Island::AnimationFrame() {
     }
     panels = m_settingsWindow.Animate(dt) || panels;
     m_animating = expanding || panels || apps;
+    if (counting && !m_animating) {
+        SetTimer(m_hwnd, kUsageCountTimerId, kUsageCountMs, nullptr);
+    }
 }
 
 // (Set on the other notches too, see SetMinimized.)
@@ -130484,6 +130493,7 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                 {kLyricsTimerId, &Island::StepLyrics, false},
                 {kPlaceRecheckTimerId, &Island::RecheckPlaceApp, true},
                 {kChargeFillTimerId, &Island::StartAnimating, false},
+                {kUsageCountTimerId, &Island::StartAnimating, true},
                 {kAlarmSoundStopTimerId, &Island::StopAlarmSound, false},
                 {kNetSpeedTimerId, &Island::OnNetSpeedTimer, false},
                 {kAiUsageTimerId, &Island::OnAiUsageMinute, false},
