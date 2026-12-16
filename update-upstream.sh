@@ -2,8 +2,9 @@
 # Brings the original mod's newest version into the fork:
 #   ./update-upstream.sh        updates
 #   ./update-upstream.sh -n     only tells whether there is a new version
-# Puts the new version on the "upstream" branch and merges it into the branch
-# you are on. The fork is a few small changes on top of the original, so git
+# Cuts from the new version what the fork doesn't use (tools/slim.py: the other
+# languages, the manual), puts it on the "upstream" branch and merges it into
+# the branch you are on. The fork is a few small changes on top of the original, so git
 # applies them again by itself; when one no longer fits, the merge stops with
 # the conflicts listed. A merge that fits is compiled (./check.sh) before it
 # is committed, and the result goes to the clipboard for Windhawk's editor.
@@ -25,7 +26,7 @@ if [ "$branch" = upstream ]; then
 fi
 
 tmp=$(mktemp)
-trap 'rm -f "$tmp" "$tmp.crlf"' EXIT
+trap 'rm -f "$tmp" "$tmp.slim" "$tmp.crlf"' EXIT
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/main/mods/$mod.wh.cpp" -o "$tmp"
 latest=$(sed -n 's|^// @version *||p' "$tmp" | head -1 | tr -d '\r')
 current=$(git show upstream:"$file" | sed -n 's|^// @version *||p' | head -1 | tr -d '\r')
@@ -55,8 +56,13 @@ if ! git merge-base --is-ancestor upstream HEAD; then
     exit 1
 fi
 
+if ! python -I tools/slim.py "$tmp" "$tmp.slim"; then
+    echo "A versão $latest mudou um trecho que o tools/slim.py corta (acima)." >&2
+    echo "Ajuste o script e rode de novo; nada foi alterado." >&2
+    exit 1
+fi
 # The repository keeps LF; the fork keeps CRLF, like Windhawk's editor.
-sed 's/\r*$/\r/' "$tmp" > "$tmp.crlf"
+sed 's/\r*$/\r/' "$tmp.slim" > "$tmp.crlf"
 
 git checkout -q upstream
 if ! { cp "$tmp.crlf" "$file" && git commit -qam "Upstream mac-island-dock $latest"; }; then
