@@ -160403,10 +160403,10 @@ FARPROC GetComBaseProc(PCSTR name) {
 // hasn't been chosen in the new settings yet.
 void MigrateForkSettings() {
     const int done = Wh_GetIntValue(L"forkMigrated", 0);
-    if (done >= 2) {
+    if (done >= 3) {
         return;
     }
-    Wh_SetIntValue(L"forkMigrated", 2);
+    Wh_SetIntValue(L"forkMigrated", 3);
     // (Values only the old fork kept: nothing to turn without them.)
     if (Wh_GetIntValue(L"compactGroups", -1) < 0 &&
         Wh_GetIntValue(L"islandThemeDark", -1) < 0 &&
@@ -160414,13 +160414,13 @@ void MigrateForkSettings() {
         Wh_GetIntValue(L"appNameIsland", -1) < 0) {
         return;
     }
-    // (Second step.) The bar's items at its two ends were on the side the
+    // (Third step.) The bar's items at its two ends were on the side the
     // order gave them in the old fork: the original's switch for that, which
     // is off by default (the clock goes where the sides are even then, and an
-    // item changes sides by itself).
-    if (Wh_GetIntValue(L"islandBarFixedSides", -1) < 0) {
-        Wh_SetIntValue(L"islandBarFixedSides", 1);
-    }
+    // item changes sides by itself). Turned on even when it is kept as off:
+    // the second step left it alone then, and the order's sides weren't
+    // followed. (Only once: turned off in the settings later, it stays off.)
+    Wh_SetIntValue(L"islandBarFixedSides", 1);
     if (done >= 1) {
         return;
     }
